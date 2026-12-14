@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#F4F6F8">
+<style>
+:root{--bg:#F4F6F8;--ink:#17202A;--mute:#5E6B7A;--rule:#D9DFE6;--read:#8A95A3;--link:#17202A;
+  color-scheme:light dark;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--bg:#12161B;--ink:#E6EAEE;--mute:#98A4B3;--rule:#2A323B;--read:#6B7683;--link:#E6EAEE}}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.shell{display:grid;grid-template-columns:15rem minmax(0,1fr);min-height:100vh;max-width:70rem;margin:0 auto}
+header{padding:1.5rem 1.25rem}
+header h1{font:700 1.25rem/1.2 Georgia,"Iowan Old Style",serif;margin:0 0 .25rem}
+header p{margin:0;color:var(--mute);font-size:.8rem}
+nav{display:flex;flex-direction:column;gap:.15rem;margin-top:1.25rem}
+nav a{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:.4rem;color:var(--ink);text-decoration:none;font-size:.95rem}
+nav a i{width:.65rem;height:.65rem;border-radius:50%;background:var(--c);flex:none}
+nav a .n{margin-left:auto;color:var(--mute);font-size:.8rem;font-variant-numeric:tabular-nums}
+nav a[aria-current=page]{background:color-mix(in srgb,var(--c) 16%,transparent);font-weight:600}
+nav a:hover{background:color-mix(in srgb,var(--c) 10%,transparent)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--c,#2F6FD0);outline-offset:2px}
+main{padding:1.5rem 1.25rem 4rem;min-width:0}
+section[hidden]{display:none}
+section h2{font:700 1.75rem/1.15 Georgia,"Iowan Old Style",serif;margin:0 0 1rem;padding-left:.75rem;border-left:.4rem solid var(--c)}
+ol{list-style:none;margin:0;padding:0}
+.item{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:.75rem;padding:.85rem 0;border-top:1px solid var(--rule)}
+.item time{color:var(--mute);font-size:.8rem;font-variant-numeric:tabular-nums;padding-top:.2rem}
+.hl{font:600 1.1rem/1.3 Georgia,"Iowan Old Style",serif;color:var(--link);text-decoration:none}
+.hl:hover{text-decoration:underline}
+.item.read .hl{color:var(--read);font-weight:400}
+.meta{margin-top:.25rem;color:var(--mute);font-size:.85rem}
+.yt{color:var(--c);font-weight:600;margin-left:.35rem}
+details{display:inline;margin-left:.5rem}
+summary{display:inline;cursor:pointer;color:var(--ink);text-decoration:underline dotted}
+details ul{list-style:none;margin:.5rem 0 0;padding:0 0 0 .75rem;border-left:2px solid var(--rule)}
+details li{margin:.35rem 0}
+details li a{color:var(--ink);font-weight:600;margin-right:.5rem}
+.empty{padding:1rem 0;color:var(--mute)}
+footer{margin-top:3rem;color:var(--mute);font-size:.8rem}
+footer summary{display:list-item;color:var(--mute)}
+table{border-collapse:collapse;margin-top:.75rem;width:100%}
+td{padding:.25rem .5rem;border-top:1px solid var(--rule);vertical-align:top}
+tr.bad td:last-child{color:#D6362F}
+@media (max-width:760px){
+  .shell{display:block}
+  header{padding:1rem 1rem .5rem}
+  nav{flex-direction:row;overflow-x:auto;margin-top:.75rem;padding-bottom:.25rem;scrollbar-width:none}
+  nav a{white-space:nowrap;border:1px solid var(--rule);border-radius:2rem;padding:.4rem .8rem}
+  main{padding:1rem 1rem 4rem}
+  .item{grid-template-columns:2.5rem minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>{{TITLE}}</h1>
+    <p>Updated <time id="upd" datetime="{{UPDATED}}"></time></p>
+    <nav>{{NAV}}</nav>
+  </header>
+  <main>
+    {{SECTIONS}}
+    <footer>
+      <details><summary>Source health</summary>
+        <table>{{HEALTH}}</table>
+      </details>
+    </footer>
+  </main>
+</div>
+<script>
+(function(){
+  var secs=[].slice.call(document.querySelectorAll('section.topic'));
+  var links=[].slice.call(document.querySelectorAll('nav a'));
+  function show(){
+    var id=(location.hash||'').slice(1);
+    if(!document.getElementById(id)) id=secs[0].id;
+    secs.forEach(function(s){s.hidden=(s.id!==id)});
+    links.forEach(function(a){a.setAttribute('aria-current',a.getAttribute('href')==='#'+id?'page':'false')});
+    window.scrollTo(0,0);
+  }
+  addEventListener('hashchange',show); show();
+
+  function rel(ts){var m=Math.round((Date.now()/1000-ts)/60);if(m<1)return'now';if(m<60)return m+'m';
+    var h=Math.round(m/60);if(h<24)return h+'h';return Math.round(h/24)+'d';}
+  [].forEach.call(document.querySelectorAll('time[data-ts]'),function(t){t.textContent=rel(+t.dataset.ts)});
+  var u=document.getElementById('upd');
+  u.textContent=new Date(u.getAttribute('datetime')).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+
+  var read={};
+  try{read=JSON.parse(localStorage.getItem('read')||'{}')}catch(e){}
+  var items=[].slice.call(document.querySelectorAll('.item'));
+  function counts(){
+    secs.forEach(function(s,i){
+      var n=s.querySelectorAll('.item:not(.read)').length;
+      links[i].querySelector('.n').textContent=n||'';
+    });
+  }
+  items.forEach(function(li){
+    if(read[li.dataset.id]) li.classList.add('read');
+    function mark(){
+      li.classList.add('read'); read[li.dataset.id]=Date.now();
+      var cut=Date.now()-30*864e5;
+      Object.keys(read).forEach(function(k){if(read[k]<cut)delete read[k]});
+      try{localStorage.setItem('read',JSON.stringify(read))}catch(e){}
+      counts();
+    }
+    li.addEventListener('click',function(e){if(e.target.closest('a'))mark()});
+    li.addEventListener('auxclick',function(e){if(e.target.closest('a'))mark()});
+  });
+  counts();
+})();
+</script>
+</body>
+</html>
