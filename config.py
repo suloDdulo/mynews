@@ -8,6 +8,14 @@
 #   {"type": "rss",     "url": "https://.../feed", "name": "Label"} any website / blog / Substack
 #                       optional: "keywords": ["word1", "word2"]     keep only items containing one
 # In gnews searches you can use:  OR   "exact phrase"   site:example.com
+#
+# Each topic can have:
+#   "subcategories": tabs inside the topic. A story goes into the tab whose keywords it matches most
+#                    (matched against the headline and summary). A keyword matches the START of a word,
+#                    so "polit" catches politics/political. Put = in front for a whole word only: "=ai".
+#                    Anything that matches nothing goes into "Other".
+#   "exclude":       stories whose HEADLINE contains any of these words are dropped.
+#   "max_items":     most stories shown per tab (default 30).
 # ---------------------------------------------------------------
 
 SITE_TITLE = "My News"
@@ -15,14 +23,13 @@ SITE_TITLE = "My News"
 # Nothing older than this is ever shown in the feed (saved items are kept forever).
 MAX_AGE_HOURS = 72   # 3 days
 
-# Shown first. Stories covered by many different outlets rise to the top.
 BIG_STORIES = {
     "id": "big",
     "name": "Big stories",
     "color": "#7A869A",
-    "hours": 36,          # only look at the last 36 hours
-    "min_sources": 3,     # a story needs at least 3 different outlets to count as "big"
-    "max_items": 20,
+    "hours": 48,          # only look at the last 48 hours
+    "min_sources": 2,     # a story needs at least 2 different outlets to count as "big"
+    "max_items": 30,
     "sources": [
         {"type": "rss", "name": "BBC", "url": "https://feeds.bbci.co.uk/news/world/rss.xml"},
         {"type": "rss", "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
@@ -34,10 +41,44 @@ BIG_STORIES = {
         {"type": "rss", "name": "CBS News", "url": "https://www.cbsnews.com/latest/rss/world"},
         {"type": "rss", "name": "ABC News", "url": "https://abcnews.go.com/abcnews/internationalheadlines"},
         {"type": "rss", "name": "Middle East Eye", "url": "https://www.middleeasteye.net/rss"},
+        {"type": "rss", "name": "CNN", "url": "http://rss.cnn.com/rss/edition_world.rss"},
+        {"type": "rss", "name": "New York Times", "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"},
+        {"type": "rss", "name": "Washington Post", "url": "https://feeds.washingtonpost.com/rss/world"},
+        {"type": "rss", "name": "The Independent", "url": "https://www.independent.co.uk/news/world/rss"},
+    ],
+    "subcategories": [
+        {"name": "Middle East", "keywords": [
+            "iran", "israel", "gaza", "palestin", "hamas", "hezbollah", "lebanon", "syria", "yemen", "houthi",
+            "iraq", "saudi", "qatar", "west bank", "tehran", "red sea", "gulf", "egypt", "jordan", "kurd",
+            "turkey", "turkiye", "erdogan", "ankara", "istanbul", "emirat", "oman", "kuwait", "bahrain",
+            "=idf", "netanyahu", "beirut", "damascus"]},
+        {"name": "Ukraine & Russia", "keywords": [
+            "ukrain", "russia", "putin", "kyiv", "kiev", "moscow", "zelensky", "kremlin", "donbas", "crimea"]},
+        {"name": "US & Americas", "keywords": [
+            "trump", "white house", "congress", "senate", "u.s.", "washington", "pentagon", "republican",
+            "democrat", "supreme court", "federal reserve", "vance", "canada", "mexico", "brazil", "venezuela",
+            "argentina", "cuba", "colombia", "latin america", "biden", "=ice", "fbi", "america", "new york",
+            "california", "texas", "florida"]},
+        {"name": "Europe", "keywords": [
+            "europe", "european union", "=eu", "brussels", "macron", "france", "germany", "berlin", "britain",
+            "british", "london", "starmer", "italy", "spain", "poland", "nato", "paris", "greece", "hungary",
+            "orban", "=uk"]},
+        {"name": "Asia & Africa", "keywords": [
+            "china", "beijing", "taiwan", "india", "pakistan", "japan", "korea", "myanmar", "afghan", "taliban",
+            "indonesia", "philippines", "australia", "vietnam", "thailand", "bangladesh", "hong kong", "modi",
+            "=xi", "sudan", "ethiopia", "nigeria", "congo", "somalia", "kenya", "south africa", "sahel", "mali",
+            "libya", "africa", "asia", "uganda", "ghana", "morocco", "algeria", "tunisia"]},
+        {"name": "Economy", "keywords": [
+            "economy", "economic", "inflation", "market", "stock", "oil price", "tariff", "trade", "bank",
+            "interest rate", "recession", "gdp", "crypto", "bitcoin", "wall street", "dollar", "=euro", "jobs",
+            "unemployment", "budget", "debt", "currency", "business", "earnings", "merger"]},
+        {"name": "Science & tech", "keywords": [
+            "=ai", "artificial intelligence", "nasa", "space", "rocket", "satellite", "tech", "cyber", "hack",
+            "science", "scientist", "research", "vaccine", "outbreak", "virus", "disease", "medical", "spacex",
+            "openai", "google", "apple", "microsoft", "=meta", "amazon", "chip", "robot", "quantum", "climate"]},
     ],
 }
 
-# Each topic can also have "max_items" (default 30).
 TOPICS = [
     {
         "id": "fener",
@@ -49,13 +90,38 @@ TOPICS = [
             {"type": "youtube", "channel_id": "UCgqlho3-8a6FmDqQm7Q6gJw", "name": "Fenerbahçe SK (YouTube)"},
             # News ABOUT Yağız Sabuncuoğlu (his own posts are on X, which can't be read for free).
             {"type": "gnews", "q": "\"Yağız Sabuncuoğlu\" Fenerbahçe", "lang": "tr"},
-            # Sports sections of big Turkish sites (these have pictures). Only Fenerbahçe items are kept.
             {"type": "rss", "name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/spor",
-             "keywords": ["fenerbahçe", "fenerbahce"]},
+             "keywords": ["fenerbahçe"]},
             {"type": "rss", "name": "Sabah", "url": "https://www.sabah.com.tr/rss/spor.xml",
-             "keywords": ["fenerbahçe", "fenerbahce"]},
+             "keywords": ["fenerbahçe"]},
             {"type": "rss", "name": "NTV", "url": "https://www.ntv.com.tr/spor.rss",
-             "keywords": ["fenerbahçe", "fenerbahce"]},
+             "keywords": ["fenerbahçe"]},
+        ],
+        # Football and the club only: other branches and the women's teams are dropped.
+        "exclude": [
+            "basketbol", "basketball", "euroleague", "bsl", "nba", "voleybol", "volleyball", "sultanlar", "efeler",
+            "hentbol", "handball", "espor", "e-spor", "esports", "yüzme", "atletizm", "cimnastik", "jimnastik",
+            "okçuluk", "buz hokeyi", "su topu", "tenis", "judo", "boks", "satranç", "rugby", "badminton",
+            "eskrim", "yelken", "kürek", "branş", "fenerbahçe beko", "fenerbahçe opet", "alagöz",
+            "fenerbahçe medicana", "kadın futbol", "kadın takım", "kadın voleybol", "kadın basket", "kadınlar",
+            "bayan", "women", "womens", "lady",
+        ],
+        "subcategories": [
+            {"name": "Transfers", "keywords": [
+                "transfer", "bonservis", "imza", "sözleşme", "kiralık", "anlaşma", "ayrıl", "teklif",
+                "signing", "signs", "loan", "contract", "=deal", "=bid", "linked"]},
+            {"name": "Matches", "keywords": [
+                "maç", "derbi", "gol", "skor", "süper lig", "şampiyonlar ligi", "avrupa ligi", "konferans ligi",
+                "uefa", "kupa", "galibiyet", "mağlubiyet", "beraberlik", "puan durumu", "ilk 11", "hakem",
+                "match", "goal", "=win", "defeat", "draw", "derby", "league", "cup", "lineup", "referee"]},
+            {"name": "Squad & coach", "keywords": [
+                "teknik direktör", "antrenör", "antrenman", "kadro", "sakat", "futbolcu", "oyuncu", "kaptan",
+                "hoca", "coach", "manager", "training", "injur", "squad", "captain", "player"]},
+            {"name": "Club & politics", "keywords": [
+                "başkan", "seçim", "yönetim", "kongre", "genel kurul", "divan", "tff", "pfdk", "federasyon",
+                "ceza", "disiplin", "kulüp", "mali", "borç", "ali koç", "aziz yıldırım", "sadettin saran",
+                "stat", "taraftar", "president", "election", "board", "federation", "=fine", "=ban",
+                "disciplinary", "financial", "debt", "fans", "stadium", "chairman"]},
         ],
     },
     {
@@ -71,35 +137,77 @@ TOPICS = [
         ],
     },
     {
-        "id": "kktc",
-        "name": "Kuzey Kıbrıs",
+        "id": "cyprus",
+        "name": "Northern Cyprus",
         "color": "#0F8A7C",
         "sources": [
             {"type": "gnews", "q": "KKTC OR \"Kuzey Kıbrıs\"", "lang": "tr"},
             {"type": "gnews", "q": "site:kibrispostasi.com", "lang": "tr"},
             {"type": "gnews", "q": "site:yeniduzen.com", "lang": "tr"},
-        ],
-    },
-    {
-        "id": "ncyprus",
-        "name": "Northern Cyprus",
-        "color": "#2F6FD0",
-        "sources": [
             {"type": "gnews", "q": "\"Northern Cyprus\" OR TRNC OR \"Turkish Cypriot\"", "lang": "en"},
             {"type": "rss", "name": "Cyprus Mail", "url": "https://cyprus-mail.com/feed/",
              "keywords": ["turkish cypriot", "trnc", "north cyprus", "northern cyprus", "erhürman",
-                          "erhurman", "occupied north", "green line", "north of the island"]},
+                          "occupied north", "green line", "north of the island"]},
+        ],
+        "subcategories": [
+            {"name": "Politics", "keywords": [
+                "cumhurbaşkan", "erhürman", "tatar", "hükümet", "meclis", "seçim", "parti", "ubp", "ctp",
+                "başbakan", "müzakere", "çözüm", "federasyon", "iki devlet", "bakan", "guterres",
+                "president", "government", "parliament", "election", "party", "talks", "negotiat", "peace",
+                "settlement", "federation", "two-state", "buffer zone", "green line", "crossing", "minister"]},
+            {"name": "Economy", "keywords": [
+                "ekonom", "dolar", "enflasyon", "zam", "fiyat", "turizm", "yatırım", "ihracat", "maaş",
+                "asgari", "banka", "vergi", "emlak", "ticaret", "economy", "tourism", "investment", "prices",
+                "inflation", "property", "real estate", "trade", "business", "casino"]},
+            {"name": "Society & crime", "keywords": [
+                "polis", "kaza", "mahkeme", "tutuklan", "üniversite", "öğrenci", "sağlık", "hastane",
+                "eğitim", "göç", "uyuşturucu", "trafik", "cinayet", "police", "court", "arrest", "university",
+                "hospital", "student", "crime", "accident", "migrant", "drug", "murder"]},
+            {"name": "Environment & energy", "keywords": [
+                "elektrik", "kıb-tek", "su kesinti", "kuraklık", "orman", "yangın", "çevre", "deniz", "doğal gaz",
+                "electricity", "water", "drought", "wildfire", "fire", "environment", "power cut", "energy"]},
+            {"name": "Culture & sport", "keywords": [
+                "kültür", "festival", "konser", "futbol", "spor", "sergi", "sanat", "culture", "festival",
+                "concert", "football", "sport", "exhibition", "art"]},
         ],
     },
     {
-        "id": "food",
-        "name": "Chemical-free food",
+        "id": "natural",
+        "name": "Natural living",
         "color": "#5B9A2E",
         "sources": [
             {"type": "gnews", "q": "\"chemical-free\" OR \"pesticide-free\" OR \"organic food\"", "lang": "en"},
             {"type": "gnews", "q": "\"food additives\" OR \"ultra-processed\" OR \"pesticide residue\"", "lang": "en"},
-            {"type": "gnews", "q": "katkısız gıda OR \"gıda katkı maddesi\" OR \"organik tarım\" OR \"pestisit\"", "lang": "tr"},
+            {"type": "gnews", "q": "\"coal mine\" OR \"power plant\" OR \"solar farm\" OR \"renewable energy\"", "lang": "en"},
+            {"type": "gnews", "q": "\"climate change\" OR heatwave OR wildfire OR drought", "lang": "en"},
+            {"type": "gnews", "q": "pollution OR biodiversity OR \"plastic waste\" OR deforestation", "lang": "en"},
+            {"type": "gnews", "q": "katkısız gıda OR \"gıda katkı maddesi\" OR \"organik tarım\" OR pestisit", "lang": "tr"},
+            {"type": "gnews", "q": "\"iklim değişikliği\" OR kuraklık OR \"termik santral\" OR maden", "lang": "tr"},
             {"type": "rss", "name": "Civil Eats", "url": "https://civileats.com/feed/"},
+            {"type": "rss", "name": "Guardian Environment", "url": "https://www.theguardian.com/environment/rss"},
+            {"type": "rss", "name": "Mongabay", "url": "https://news.mongabay.com/feed/"},
+            {"type": "rss", "name": "Grist", "url": "https://grist.org/feed/"},
+            {"type": "rss", "name": "Carbon Brief", "url": "https://www.carbonbrief.org/feed/"},
+        ],
+        "subcategories": [
+            {"name": "Food", "keywords": [
+                "food", "organic", "additive", "pesticide", "ultra-processed", "diet", "nutrition", "farm",
+                "harvest", "glyphosate", "recall", "grocery", "gıda", "organik", "katkı", "pestisit", "tarım",
+                "beslenme", "çiftçi"]},
+            {"name": "Environment", "keywords": [
+                "environment", "pollution", "plastic", "waste", "recycl", "biodiversity", "wildlife", "forest",
+                "ocean", "species", "toxic", "chemical", "conservation", "çevre", "kirlilik", "atık", "orman",
+                "deniz", "doğa"]},
+            {"name": "Climate", "keywords": [
+                "climate", "warming", "emission", "carbon", "heatwave", "drought", "flood", "wildfire", 
+                "iklim", "sera gaz", "karbon", "kuraklık", "sel"]},
+            {"name": "Energy & mining", "keywords": [
+                "coal", "mine", "mining", "power plant", "power station", "solar", "wind farm", "renewable",
+                "nuclear", "fossil", "oil spill", "pipeline", "kömür", "maden", "santral", "termik", "enerji",
+                "güneş", "rüzgar", "nükleer"]},
+            {"name": "Health & lifestyle", "keywords": [
+                "health", "wellness", "sustainab", "zero waste", "vegan", "herbal", "sleep", "mental",
+                "sağlık", "doğal yaşam", "sürdürülebilir"]},
         ],
     },
 ]

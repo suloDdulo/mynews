@@ -4,10 +4,12 @@ import html
 import json
 import re
 import shutil
+import unicodedata
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
 import feedparser
@@ -117,8 +119,8 @@ def load_source(src, hours):
         if dt < cutoff or dt > NOW + timedelta(hours=2):
             continue
         if src.get("keywords"):
-            text = (title + " " + e.get("summary", "")).lower()
-            if not any(k.lower() in text for k in src["keywords"]):
+            text = norm(title + " " + e.get("summary", ""))
+            if not any(match(k, text) for k in src["keywords"]):
                 continue
         if kind == "gnews":
             outlet = (e.get("source") or {}).get("title") or "Google News"
@@ -129,7 +131,8 @@ def load_source(src, hours):
         else:
             outlet = src.get("name") or feed.feed.get("title") or urllib.parse.urlparse(url).netloc
         items.append({"title": title, "link": link, "outlet": outlet, "dt": dt,
-                      "youtube": kind == "youtube", "img": pick_image(e)})
+                      "youtube": kind == "youtube", "img": pick_image(e),
+                      "text": re.sub(r"<[^>]+>", " ", e.get("summary", "") or "")[:400]})
     return items
 
 # ---------------------------------------------------------------- grouping
@@ -141,14 +144,32 @@ ile ve bir bu için gibi daha çok kadar sonra önce ama veya olan oldu oldu. de
 haberleri video canlı izle nin nın nun nün den dan ten tan de da""".split())
 
 
+def norm(s):
+    """Lower-case and strip accents so Turkish and English text match either way (ç=c, ş=s, ı=i...)."""
+    s = s.replace("İ", "i").replace("I", "i").replace("ı", "i")
+    s = unicodedata.normalize("NFKD", s.casefold())
+    return "".join(ch for ch in s if not unicodedata.combining(ch))
+
+
 def tokens(title):
-    t = title.replace("İ", "i").replace("I", "ı").casefold()
     out = set()
-    for w in re.findall(r"\w+", t):
+    for w in re.findall(r"\w+", norm(title)):
         if len(w) < 3 or w in STOP:
             continue
         out.add(w[:6])  # crude stemming that works for English and Turkish
     return out
+
+
+@lru_cache(maxsize=None)
+def _pattern(kw):
+    whole = kw.startswith("=")
+    k = norm(kw.lstrip("="))
+    return re.compile(r"(?<!\w)" + re.escape(k) + (r"(?!\w)" if whole else ""))
+
+
+def match(kw, text):
+    """True if keyword appears at the start of a word in (already normalised) text."""
+    return _pattern(kw).search(text) is not None
 
 
 def similar(a, b):
@@ -192,42 +213,83 @@ def section_hours(section):
     return min(section.get("hours", config.MAX_AGE_HOURS), config.MAX_AGE_HOURS)
 
 
+def classify(c, subcats):
+    """Pick the subcategory whose keywords match the story best."""
+    titles = norm(" ".join(i["title"] for i in c["items"]))
+    texts = norm(" ".join(i["text"] for i in c["items"]))
+    best, top = "Other", 0
+    for sc in subcats:
+        score = sum(3 for k in sc["keywords"] if match(k, titles)) + sum(1 for k in sc["keywords"] if match(k, texts))
+        if score > top:
+            best, top = sc["name"], score
+    return best
+
+
 def collect(section, pool_results):
+    """All stories of a section, grouped by event, best first (no length limit yet)."""
     items, seen = [], set()
+    exclude = section.get("exclude", [])
     for src, res in pool_results:
         if isinstance(res, Exception):
             continue
         for it in res:
+            if exclude:
+                t = norm(it["title"])
+                if any(match(x, t) for x in exclude):
+                    continue
             key = re.sub(r"\W+", "", it["title"].casefold())
             if key in seen or it["link"] in seen:
                 continue
             seen.update([key, it["link"]])
             items.append(it)
     minimum = section.get("min_sources", 1)
-    clusters = [{"items": c, "img": next((i["img"] for i in c if i["img"]), "")}
-                for c in cluster(items) if len(c) >= minimum]
+    subcats = section.get("subcategories", [])
+    clusters = []
+    for c in cluster(items):
+        if len(c) < minimum:
+            continue
+        d = {"items": c, "img": next((i["img"] for i in c if i["img"]), "")}
+        d["sub"] = classify(d, subcats) if subcats else None
+        clusters.append(d)
     if minimum > 1:
         clusters.sort(key=lambda c: (len(c["items"]), c["items"][0]["dt"]), reverse=True)
     else:
         clusters.sort(key=lambda c: c["items"][0]["dt"], reverse=True)
-        # the lead story: among the newest few, prefer one with a picture and many outlets
-        head = clusters[:8]
-        if head:
-            lead = max(head, key=lambda c: (bool(c["img"]), len(c["items"])))
-            clusters.remove(lead)
-            clusters.insert(0, lead)
-    return clusters[: section.get("max_items", 30)]
+    return clusters
 
 
-def add_missing_images(all_clusters):
+def lead_first(clusters, ranked):
+    """Lead story: among the newest few, prefer one with a picture and many outlets."""
+    if ranked or not clusters:
+        return clusters
+    lead = max(clusters[:8], key=lambda c: (bool(c["img"]), len(c["items"])))
+    return [lead] + [c for c in clusters if c is not lead]
+
+
+def make_blocks(section, pool):
+    """[(key, label, clusters)] - the 'All' tab first, then one per subcategory that has stories."""
+    ranked = section.get("min_sources", 1) > 1
+    n = section.get("max_items", 30)
+    blocks = [("all", "All", lead_first(pool, ranked)[:n])]
+    if section.get("subcategories"):
+        for name in [sc["name"] for sc in section["subcategories"]] + ["Other"]:
+            cl = [c for c in pool if c["sub"] == name]
+            if cl:
+                blocks.append(("s%d" % len(blocks), name, lead_first(cl, ranked)[:n]))
+    return blocks
+
+
+def add_missing_images(cluster_lists):
     """For the top stories without a picture, look inside the article page for one."""
-    todo = []
-    for clusters in all_clusters:
-        for c in clusters[:12]:
-            if not c["img"]:
-                urls = [i["link"] for i in c["items"] if "news.google.com" not in i["link"]][:2]
-                if urls:
-                    todo.append((c, urls))
+    todo, done = [], set()
+    for clusters in cluster_lists:
+        for c in clusters[:8]:
+            if c["img"] or id(c) in done:
+                continue
+            done.add(id(c))
+            urls = [i["link"] for i in c["items"] if "news.google.com" not in i["link"]][:2]
+            if urls:
+                todo.append((c, urls))
 
     def work(job):
         c, urls = job
@@ -282,16 +344,28 @@ def render_item(c, mode, topic):
             f'</article>')
 
 
-def render_section(s, clusters):
+def render_block(clusters, topic):
+    inner = render_item(clusters[0], "hero", topic)
+    if clusters[1:5]:
+        inner += '<div class="grid">' + "".join(render_item(c, "card", topic) for c in clusters[1:5]) + "</div>"
+    if clusters[5:]:
+        inner += '<div class="list">' + "".join(render_item(c, "row", topic) for c in clusters[5:]) + "</div>"
+    return inner
+
+
+def render_section(s, blocks):
     name = s["name"]
-    if not clusters:
+    if not blocks[0][2]:
         inner = '<p class="empty">Nothing from the last 3 days yet. Check "Source health" at the bottom.</p>'
     else:
-        inner = render_item(clusters[0], "hero", name)
-        if clusters[1:5]:
-            inner += '<div class="grid">' + "".join(render_item(c, "card", name) for c in clusters[1:5]) + "</div>"
-        if clusters[5:]:
-            inner += '<div class="list">' + "".join(render_item(c, "row", name) for c in clusters[5:]) + "</div>"
+        chips = ""
+        if len(blocks) > 1:
+            chips = '<div class="subs">' + "".join(
+                f'<button type="button" class="chip" data-sub="{k}" aria-pressed="{"true" if i == 0 else "false"}">'
+                f'{esc(label)} <span>{len(cl)}</span></button>' for i, (k, label, cl) in enumerate(blocks)) + "</div>"
+        inner = chips + "".join(
+            f'<div class="sub" data-sub="{k}"{"" if i == 0 else " hidden"}>{render_block(cl, name)}</div>'
+            for i, (k, label, cl) in enumerate(blocks))
     return (f'<section class="topic" id="{s["id"]}" style="--c:{s["color"]}" hidden>'
             f'<h2>{esc(name)}</h2>{inner}</section>')
 
@@ -310,20 +384,20 @@ def main():
     with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(run, jobs))
 
-    nav, health, all_clusters = [], [], []
+    nav, health, all_blocks = [], [], []
     for s in sections:
         mine = [(src, res) for (sec, src), res in zip(jobs, results) if sec is s]
         for src, res in mine:
             ok = not isinstance(res, Exception)
             health.append((s["name"], label(src), ok, len(res) if ok else str(res)))
-        all_clusters.append(collect(s, mine))
+        all_blocks.append(make_blocks(s, collect(s, mine)))
         nav.append(f'<a href="#{s["id"]}" style="--c:{s["color"]}"><i></i>{esc(s["name"])}'
                    f'<span class="n"></span></a>')
 
-    add_missing_images(all_clusters)
-    body = [render_section(s, c) for s, c in zip(sections, all_clusters)]
-    for s, c in zip(sections, all_clusters):
-        print(f'{s["name"]}: {len(c)} stories, {sum(1 for x in c if x["img"])} with pictures')
+    add_missing_images([cl for blocks in all_blocks for (_, _, cl) in blocks])
+    body = [render_section(s, b) for s, b in zip(sections, all_blocks)]
+    for s, blocks in zip(sections, all_blocks):
+        print(f'{s["name"]}: ' + ", ".join(f"{label} {len(cl)}" for _, label, cl in blocks))
 
     rows = "".join(
         f'<tr class="{"ok" if ok else "bad"}"><td>{esc(sec)}</td><td>{esc(name)}</td>'
