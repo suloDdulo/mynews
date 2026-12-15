@@ -213,11 +213,11 @@ def section_hours(section):
     return min(section.get("hours", config.MAX_AGE_HOURS), config.MAX_AGE_HOURS)
 
 
-def classify(c, subcats):
+def classify(c, subcats, fallback="Other"):
     """Pick the subcategory whose keywords match the story best."""
     titles = norm(" ".join(i["title"] for i in c["items"]))
     texts = norm(" ".join(i["text"] for i in c["items"]))
-    best, top = "Other", 0
+    best, top = fallback, 0
     for sc in subcats:
         score = sum(3 for k in sc["keywords"] if match(k, titles)) + sum(1 for k in sc["keywords"] if match(k, texts))
         if score > top:
@@ -249,7 +249,7 @@ def collect(section, pool_results):
         if len(c) < minimum:
             continue
         d = {"items": c, "img": next((i["img"] for i in c if i["img"]), "")}
-        d["sub"] = classify(d, subcats) if subcats else None
+        d["sub"] = classify(d, subcats, section.get("fallback", "Other")) if subcats else None
         clusters.append(d)
     if minimum > 1:
         clusters.sort(key=lambda c: (len(c["items"]), c["items"][0]["dt"]), reverse=True)
@@ -366,7 +366,8 @@ def render_section(s, blocks):
         inner = chips + "".join(
             f'<div class="sub" data-sub="{k}"{"" if i == 0 else " hidden"}>{render_block(cl, name)}</div>'
             for i, (k, label, cl) in enumerate(blocks))
-    return (f'<section class="topic" id="{s["id"]}" style="--c:{s["color"]}" hidden>'
+    bg = s.get("background") or f"backgrounds/{s['id']}.svg"
+    return (f'<section class="topic" id="{s["id"]}" data-bg="{esc(bg)}" style="--c:{s["color"]}" hidden>'
             f'<h2>{esc(name)}</h2>{inner}</section>')
 
 
@@ -412,6 +413,8 @@ def main():
     (OUT / "index.html").write_text(page, encoding="utf-8")
     for f in ("manifest.webmanifest", "icon.svg"):
         shutil.copy(ROOT / f, OUT / f)
+    if (ROOT / "backgrounds").is_dir():
+        shutil.copytree(ROOT / "backgrounds", OUT / "backgrounds", dirs_exist_ok=True)
     failed = sum(1 for h in health if not h[2])
     print(f"Done. {len(health) - failed} sources OK, {failed} failed. Open site/index.html")
 

@@ -16,6 +16,9 @@
 #                    Anything that matches nothing goes into "Other".
 #   "exclude":       stories whose HEADLINE contains any of these words are dropped.
 #   "max_items":     most stories shown per tab (default 30).
+#   "fallback":      tab name for stories that match no keywords (default "Other").
+#   "background":    picture shown behind the page for this topic, e.g. "backgrounds/cyprus.jpg".
+#                    (default: backgrounds/<id>.svg). Put your own photo in the backgrounds folder.
 # ---------------------------------------------------------------
 
 SITE_TITLE = "My News"
@@ -45,6 +48,15 @@ BIG_STORIES = {
         {"type": "rss", "name": "New York Times", "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"},
         {"type": "rss", "name": "Washington Post", "url": "https://feeds.washingtonpost.com/rss/world"},
         {"type": "rss", "name": "The Independent", "url": "https://www.independent.co.uk/news/world/rss"},
+        # UK, England and London (these feed the "UK & England" and "London" tabs)
+        {"type": "rss", "name": "BBC UK", "url": "https://feeds.bbci.co.uk/news/uk/rss.xml"},
+        {"type": "rss", "name": "BBC England", "url": "https://feeds.bbci.co.uk/news/england/rss.xml"},
+        {"type": "rss", "name": "BBC London", "url": "https://feeds.bbci.co.uk/news/england/london/rss.xml"},
+        {"type": "rss", "name": "Guardian UK", "url": "https://www.theguardian.com/uk-news/rss"},
+        {"type": "rss", "name": "Sky News UK", "url": "https://feeds.skynews.com/feeds/rss/uk.xml"},
+        {"type": "rss", "name": "Independent UK", "url": "https://www.independent.co.uk/news/uk/rss"},
+        {"type": "rss", "name": "Evening Standard", "url": "https://www.standard.co.uk/rss"},
+        {"type": "rss", "name": "MyLondon", "url": "https://www.mylondon.news/?service=rss"},
     ],
     "subcategories": [
         {"name": "Middle East", "keywords": [
@@ -60,9 +72,19 @@ BIG_STORIES = {
             "argentina", "cuba", "colombia", "latin america", "biden", "=ice", "fbi", "america", "new york",
             "california", "texas", "florida"]},
         {"name": "Europe", "keywords": [
-            "europe", "european union", "=eu", "brussels", "macron", "france", "germany", "berlin", "britain",
-            "british", "london", "starmer", "italy", "spain", "poland", "nato", "paris", "greece", "hungary",
-            "orban", "=uk"]},
+            "europe", "european union", "=eu", "brussels", "macron", "france", "germany", "berlin", "italy",
+            "spain", "poland", "nato", "paris", "greece", "hungary", "orban"]},
+        {"name": "UK & England", "keywords": [
+            "britain", "british", "=uk", "england", "scotland", "scottish", "wales", "welsh", "northern ireland",
+            "starmer", "downing street", "westminster", "labour", "tory", "tories", "conservative party",
+            "reform uk", "farage", "=nhs", "ofcom", "bank of england", "home office", "chancellor", "reeves",
+            "king charles", "royal family", "buckingham palace", "manchester", "birmingham", "liverpool", "leeds",
+            "glasgow", "edinburgh", "cardiff", "belfast", "bristol"]},
+        {"name": "London", "keywords": [
+            "london", "sadiq khan", "tfl", "=tube", "met police", "metropolitan police", "thames", "heathrow",
+            "wembley", "canary wharf", "camden", "hackney", "brixton", "croydon", "ealing", "acton", "southwark",
+            "lambeth", "hammersmith", "islington", "tower hamlets", "newham", "lewisham", "greenwich",
+            "kensington", "elizabeth line", "central line", "oyster"]},
         {"name": "Asia & Africa", "keywords": [
             "china", "beijing", "taiwan", "india", "pakistan", "japan", "korea", "myanmar", "afghan", "taliban",
             "indonesia", "philippines", "australia", "vietnam", "thailand", "bangladesh", "hong kong", "modi",
@@ -80,6 +102,37 @@ BIG_STORIES = {
 }
 
 TOPICS = [
+    {
+        "id": "local",
+        "name": "Local news",
+        "color": "#E2693A",
+        "fallback": "London",
+        "sources": [
+            {"type": "gnews", "q": "\"North Acton\" OR \"Park Royal\" OR \"Old Oak Common\" OR \"East Acton\" OR \"Acton London\"", "lang": "en"},
+            {"type": "gnews", "q": "Ealing OR \"West London\" OR Hammersmith OR \"White City\"", "lang": "en"},
+            {"type": "gnews", "q": "TfL OR \"Central line\" OR \"Elizabeth line\"", "lang": "en"},
+            {"type": "rss", "name": "BBC London", "url": "https://feeds.bbci.co.uk/news/england/london/rss.xml"},
+            {"type": "rss", "name": "Evening Standard", "url": "https://www.standard.co.uk/rss"},
+            {"type": "rss", "name": "MyLondon", "url": "https://www.mylondon.news/?service=rss"},
+            {"type": "rss", "name": "Guardian London", "url": "https://www.theguardian.com/uk/london/rss"},
+        ],
+        "subcategories": [
+            {"name": "North Acton & Ealing", "keywords": [
+                "north acton", "acton", "ealing", "park royal", "old oak", "white city", "hanger lane",
+                "west acton", "perivale", "greenford", "hammersmith", "shepherd's bush", "west london"]},
+            {"name": "Transport", "keywords": [
+                "tfl", "=tube", "central line", "elizabeth line", "northern line", "piccadilly line", "=bus",
+                "railway", "train", "station", "strike", "road closure", "roadworks", "traffic", "ulez",
+                "congestion", "heathrow", "cycle"]},
+            {"name": "Crime & safety", "keywords": [
+                "police", "crime", "stabbing", "arrest", "murder", "knife", "burglary", "robbery", "court",
+                "charged", "jailed", "fire brigade", "safety"]},
+            {"name": "Housing & council", "keywords": [
+                "housing", "rent", "council", "planning", "development", "affordable homes", "regeneration",
+                "residents", "landlord", "tenants", "sadiq khan", "mayor"]},
+            {"name": "London", "keywords": ["london", "capital", "greater london", "borough"]},
+        ],
+    },
     {
         "id": "fener",
         "name": "Fenerbahçe",
@@ -183,6 +236,8 @@ TOPICS = [
             {"type": "gnews", "q": "pollution OR biodiversity OR \"plastic waste\" OR deforestation", "lang": "en"},
             {"type": "gnews", "q": "katkısız gıda OR \"gıda katkı maddesi\" OR \"organik tarım\" OR pestisit", "lang": "tr"},
             {"type": "gnews", "q": "\"iklim değişikliği\" OR kuraklık OR \"termik santral\" OR maden", "lang": "tr"},
+            {"type": "gnews", "q": "\"organic cotton\" OR \"sustainable fashion\" OR \"natural fibres\" OR microfibres OR \"plastic-free\"", "lang": "en"},
+            {"type": "gnews", "q": "PFAS clothing OR \"toxic textiles\" OR \"chemical-free\" clothing OR \"plastic-free\" products", "lang": "en"},
             {"type": "rss", "name": "Civil Eats", "url": "https://civileats.com/feed/"},
             {"type": "rss", "name": "Guardian Environment", "url": "https://www.theguardian.com/environment/rss"},
             {"type": "rss", "name": "Mongabay", "url": "https://news.mongabay.com/feed/"},
@@ -201,13 +256,17 @@ TOPICS = [
             {"name": "Climate", "keywords": [
                 "climate", "warming", "emission", "carbon", "heatwave", "drought", "flood", "wildfire", 
                 "iklim", "sera gaz", "karbon", "kuraklık", "sel"]},
-            {"name": "Energy & mining", "keywords": [
-                "coal", "mine", "mining", "power plant", "power station", "solar", "wind farm", "renewable",
-                "nuclear", "fossil", "oil spill", "pipeline", "kömür", "maden", "santral", "termik", "enerji",
-                "güneş", "rüzgar", "nükleer"]},
+            {"name": "Energy", "keywords": [
+                "coal", "power plant", "power station", "solar", "wind farm", "renewable", "nuclear", "fossil",
+                "oil spill", "pipeline", "electricity", "energy", "kömür", "santral", "termik", "enerji",
+                "güneş", "rüzgar", "nükleer", "elektrik"]},
             {"name": "Health & lifestyle", "keywords": [
                 "health", "wellness", "sustainab", "zero waste", "vegan", "herbal", "sleep", "mental",
                 "sağlık", "doğal yaşam", "sürdürülebilir"]},
+            {"name": "Natural clothing", "keywords": [
+                "clothing", "clothes", "fashion", "textile", "fabric", "organic cotton", "linen", "hemp", "wool",
+                "plastic-free", "microfibre", "microfiber", "polyester", "synthetic", "dye", "pfas", "apparel",
+                "garment", "natural fibre", "natural fiber", "giyim", "kumaş", "tekstil", "pamuk", "moda"]},
         ],
     },
 ]
