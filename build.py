@@ -1,6 +1,7 @@
 """Reads every source in config.py and builds a static site in ./site"""
 import hashlib
 import html
+import json
 import re
 import shutil
 import urllib.parse
@@ -20,13 +21,13 @@ UA = "Mozilla/5.0 (compatible; MyNewsReader/1.0)"
 
 # ---------------------------------------------------------------- fetching
 
-def fetch(url, headers=None):
+def fetch(url, headers=None, limit=None):
     if not url.startswith("http"):  # local file (used for testing)
         return Path(url).read_bytes()
     h = {"User-Agent": UA, "Accept-Language": "en"}
     h.update(headers or {})
     with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=25) as r:
-        return r.read()
+        return r.read(limit) if limit else r.read()
 
 
 def gnews_url(q, lang, hours):
@@ -51,6 +52,46 @@ def youtube_feed_url(src):
 
 def label(src):
     return src.get("name") or src.get("q") or src.get("handle") or src.get("url") or "?"
+
+
+def pick_image(e):
+    cands = []
+    for k in ("media_content", "media_thumbnail"):
+        for m in e.get(k, []) or []:
+            typ, med = m.get("type") or "", m.get("medium") or ""
+            if k == "media_content" and not (med == "image" or typ.startswith("image") or (not typ and not med)):
+                continue
+            try:
+                w = int(m.get("width") or 0)
+            except ValueError:
+                w = 0
+            cands.append((w, m.get("url")))
+    for l in e.get("enclosures", []) or []:
+        if "image" in (l.get("type") or ""):
+            cands.append((0, l.get("href")))
+    blob = (e.get("summary", "") or "") + " ".join(c.get("value", "") for c in e.get("content", []) or [])
+    m = re.search(r'<img[^>]+src=["\']([^"\']+)', blob)
+    if m:
+        cands.append((0, m.group(1)))
+    cands = [c for c in cands if c[1] and c[1].startswith("http") and not c[1].lower().endswith(".gif")]
+    if not cands:
+        return ""
+    url = max(cands, key=lambda c: c[0])[1]
+    return url.replace("/standard/240/", "/standard/976/")  # BBC: ask for the bigger picture
+
+
+def og_image(url):
+    """Look inside an article page for its main picture (og:image)."""
+    try:
+        page = fetch(url, limit=300000).decode("utf-8", "ignore")
+    except Exception:
+        return ""
+    for pat in (r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]*content=["\']([^"\']+)',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\'](?:og:image|twitter:image)["\']'):
+        m = re.search(pat, page)
+        if m:
+            return urllib.parse.urljoin(url, html.unescape(m.group(1)))
+    return ""
 
 
 def load_source(src, hours):
@@ -88,7 +129,7 @@ def load_source(src, hours):
         else:
             outlet = src.get("name") or feed.feed.get("title") or urllib.parse.urlparse(url).netloc
         items.append({"title": title, "link": link, "outlet": outlet, "dt": dt,
-                      "youtube": kind == "youtube"})
+                      "youtube": kind == "youtube", "img": pick_image(e)})
     return items
 
 # ---------------------------------------------------------------- grouping
@@ -147,8 +188,11 @@ def cluster(items):
 
 # ---------------------------------------------------------------- build
 
+def section_hours(section):
+    return min(section.get("hours", config.MAX_AGE_HOURS), config.MAX_AGE_HOURS)
+
+
 def collect(section, pool_results):
-    hours = section.get("hours", 168)
     items, seen = [], set()
     for src, res in pool_results:
         if isinstance(res, Exception):
@@ -159,33 +203,97 @@ def collect(section, pool_results):
                 continue
             seen.update([key, it["link"]])
             items.append(it)
-    clusters = [c for c in cluster(items) if len(c) >= section.get("min_sources", 1)]
-    if section.get("min_sources", 1) > 1:
-        clusters.sort(key=lambda c: (len(c), c[0]["dt"]), reverse=True)
+    minimum = section.get("min_sources", 1)
+    clusters = [{"items": c, "img": next((i["img"] for i in c if i["img"]), "")}
+                for c in cluster(items) if len(c) >= minimum]
+    if minimum > 1:
+        clusters.sort(key=lambda c: (len(c["items"]), c["items"][0]["dt"]), reverse=True)
     else:
-        clusters.sort(key=lambda c: c[0]["dt"], reverse=True)
-    return clusters[: section.get("max_items", 50)]
+        clusters.sort(key=lambda c: c["items"][0]["dt"], reverse=True)
+        # the lead story: among the newest few, prefer one with a picture and many outlets
+        head = clusters[:8]
+        if head:
+            lead = max(head, key=lambda c: (bool(c["img"]), len(c["items"])))
+            clusters.remove(lead)
+            clusters.insert(0, lead)
+    return clusters[: section.get("max_items", 30)]
 
+
+def add_missing_images(all_clusters):
+    """For the top stories without a picture, look inside the article page for one."""
+    todo = []
+    for clusters in all_clusters:
+        for c in clusters[:12]:
+            if not c["img"]:
+                urls = [i["link"] for i in c["items"] if "news.google.com" not in i["link"]][:2]
+                if urls:
+                    todo.append((c, urls))
+
+    def work(job):
+        c, urls = job
+        for u in urls:
+            img = og_image(u)
+            if img:
+                c["img"] = img
+                return
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        list(pool.map(work, todo))
+
+
+# ---------------------------------------------------------------- rendering
 
 def esc(s):
     return html.escape(s, quote=True)
 
 
-def render_cluster(c):
-    top = c[0]
+BOOKMARK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>')
+
+
+def render_item(c, mode, topic):
+    items = c["items"]
+    top = items[0]
     cid = hashlib.sha1(top["link"].encode()).hexdigest()[:10]
     ts = int(top["dt"].timestamp())
-    meta = esc(top["outlet"]) + (' <span class="yt">video</span>' if top["youtube"] else "")
+    data = {"id": cid, "title": top["title"], "link": top["link"], "outlet": top["outlet"],
+            "img": c["img"], "ts": ts, "topic": topic}
+    img = ""
+    if c["img"]:
+        img = (f'<a class="media" href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer" tabindex="-1">'
+               f'<img src="{esc(c["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>')
+    kick = esc(top["outlet"])
+    if top["youtube"]:
+        kick += ' <span class="yt">video</span>'
+    kick += '<time data-ts="%d"></time>' % ts
+    if len(items) > 1:
+        kick += f'<span class="cnt">{len(items)} outlets</span>'
     more = ""
-    if len(c) > 1:
+    if len(items) > 1:
         rows = "".join(
             f'<li><a href="{esc(i["link"])}" target="_blank" rel="noopener noreferrer">{esc(i["outlet"])}</a>'
-            f'<span>{esc(i["title"])}</span></li>' for i in c[1:])
-        more = (f'<details><summary>+{len(c) - 1} more source{"s" if len(c) > 2 else ""}'
-                f'</summary><ul>{rows}</ul></details>')
-    return (f'<li class="item" data-id="{cid}"><time data-ts="{ts}"></time><div>'
-            f'<a class="hl" href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer">'
-            f'{esc(top["title"])}</a><div class="meta">{meta}{more}</div></div></li>')
+            f'<span>{esc(i["title"])}</span></li>' for i in items[1:])
+        more = f'<details><summary>Also covered by</summary><ul>{rows}</ul></details>'
+    return (f'<article class="it {mode}{"" if c["img"] else " noimg"}" data-id="{cid}" '
+            f'data-item="{esc(json.dumps(data, ensure_ascii=False))}">{img}'
+            f'<div class="txt"><div class="kick">{kick}</div>'
+            f'<h3><a href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer">{esc(top["title"])}</a></h3>'
+            f'{more}</div>'
+            f'<button type="button" class="save" aria-label="Save to a collection" aria-pressed="false">{BOOKMARK}</button>'
+            f'</article>')
+
+
+def render_section(s, clusters):
+    name = s["name"]
+    if not clusters:
+        inner = '<p class="empty">Nothing from the last 3 days yet. Check "Source health" at the bottom.</p>'
+    else:
+        inner = render_item(clusters[0], "hero", name)
+        if clusters[1:5]:
+            inner += '<div class="grid">' + "".join(render_item(c, "card", name) for c in clusters[1:5]) + "</div>"
+        if clusters[5:]:
+            inner += '<div class="list">' + "".join(render_item(c, "row", name) for c in clusters[5:]) + "</div>"
+    return (f'<section class="topic" id="{s["id"]}" style="--c:{s["color"]}" hidden>'
+            f'<h2>{esc(name)}</h2>{inner}</section>')
 
 
 def main():
@@ -195,27 +303,27 @@ def main():
     def run(job):
         sec, src = job
         try:
-            return load_source(src, sec.get("hours", 168))
+            return load_source(src, section_hours(sec))
         except Exception as ex:  # one broken source must never break the site
             return ex
 
     with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(run, jobs))
 
-    nav, body, health = [], [], []
+    nav, health, all_clusters = [], [], []
     for s in sections:
         mine = [(src, res) for (sec, src), res in zip(jobs, results) if sec is s]
         for src, res in mine:
             ok = not isinstance(res, Exception)
             health.append((s["name"], label(src), ok, len(res) if ok else str(res)))
-        clusters = collect(s, mine)
-        lis = "".join(render_cluster(c) for c in clusters) or \
-            '<li class="empty">Nothing in this time window yet. Check "Source health" at the bottom.</li>'
+        all_clusters.append(collect(s, mine))
         nav.append(f'<a href="#{s["id"]}" style="--c:{s["color"]}"><i></i>{esc(s["name"])}'
                    f'<span class="n"></span></a>')
-        body.append(f'<section class="topic" id="{s["id"]}" style="--c:{s["color"]}" hidden>'
-                    f'<h2>{esc(s["name"])}</h2><ol>{lis}</ol></section>')
-        print(f'{s["name"]}: {len(clusters)} stories')
+
+    add_missing_images(all_clusters)
+    body = [render_section(s, c) for s, c in zip(sections, all_clusters)]
+    for s, c in zip(sections, all_clusters):
+        print(f'{s["name"]}: {len(c)} stories, {sum(1 for x in c if x["img"])} with pictures')
 
     rows = "".join(
         f'<tr class="{"ok" if ok else "bad"}"><td>{esc(sec)}</td><td>{esc(name)}</td>'

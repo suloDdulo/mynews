@@ -12,6 +12,9 @@
 
 SITE_TITLE = "My News"
 
+# Nothing older than this is ever shown in the feed (saved items are kept forever).
+MAX_AGE_HOURS = 72   # 3 days
+
 # Shown first. Stories covered by many different outlets rise to the top.
 BIG_STORIES = {
     "id": "big",
@@ -19,7 +22,7 @@ BIG_STORIES = {
     "color": "#7A869A",
     "hours": 36,          # only look at the last 36 hours
     "min_sources": 3,     # a story needs at least 3 different outlets to count as "big"
-    "max_items": 25,
+    "max_items": 20,
     "sources": [
         {"type": "rss", "name": "BBC", "url": "https://feeds.bbci.co.uk/news/world/rss.xml"},
         {"type": "rss", "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
@@ -34,25 +37,31 @@ BIG_STORIES = {
     ],
 }
 
+# Each topic can also have "max_items" (default 30).
 TOPICS = [
     {
         "id": "fener",
         "name": "Fenerbahçe",
         "color": "#E0A800",
-        "hours": 72,
         "sources": [
             {"type": "gnews", "q": "Fenerbahçe", "lang": "tr"},
             {"type": "gnews", "q": "Fenerbahçe", "lang": "en"},
             {"type": "youtube", "channel_id": "UCgqlho3-8a6FmDqQm7Q6gJw", "name": "Fenerbahçe SK (YouTube)"},
             # News ABOUT Yağız Sabuncuoğlu (his own posts are on X, which can't be read for free).
             {"type": "gnews", "q": "\"Yağız Sabuncuoğlu\" Fenerbahçe", "lang": "tr"},
+            # Sports sections of big Turkish sites (these have pictures). Only Fenerbahçe items are kept.
+            {"type": "rss", "name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/spor",
+             "keywords": ["fenerbahçe", "fenerbahce"]},
+            {"type": "rss", "name": "Sabah", "url": "https://www.sabah.com.tr/rss/spor.xml",
+             "keywords": ["fenerbahçe", "fenerbahce"]},
+            {"type": "rss", "name": "NTV", "url": "https://www.ntv.com.tr/spor.rss",
+             "keywords": ["fenerbahçe", "fenerbahce"]},
         ],
     },
     {
         "id": "socialism",
         "name": "Socialism",
         "color": "#D6362F",
-        "hours": 336,     # 14 days
         "sources": [
             {"type": "youtube", "handle": "@SecondThought"},
             {"type": "rss", "name": "Jacobin", "url": "https://jacobin.com/feed"},
@@ -65,7 +74,6 @@ TOPICS = [
         "id": "kktc",
         "name": "Kuzey Kıbrıs",
         "color": "#0F8A7C",
-        "hours": 120,
         "sources": [
             {"type": "gnews", "q": "KKTC OR \"Kuzey Kıbrıs\"", "lang": "tr"},
             {"type": "gnews", "q": "site:kibrispostasi.com", "lang": "tr"},
@@ -76,7 +84,6 @@ TOPICS = [
         "id": "ncyprus",
         "name": "Northern Cyprus",
         "color": "#2F6FD0",
-        "hours": 168,
         "sources": [
             {"type": "gnews", "q": "\"Northern Cyprus\" OR TRNC OR \"Turkish Cypriot\"", "lang": "en"},
             {"type": "rss", "name": "Cyprus Mail", "url": "https://cyprus-mail.com/feed/",
@@ -88,7 +95,6 @@ TOPICS = [
         "id": "food",
         "name": "Chemical-free food",
         "color": "#5B9A2E",
-        "hours": 336,
         "sources": [
             {"type": "gnews", "q": "\"chemical-free\" OR \"pesticide-free\" OR \"organic food\"", "lang": "en"},
             {"type": "gnews", "q": "\"food additives\" OR \"ultra-processed\" OR \"pesticide residue\"", "lang": "en"},
