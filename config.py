@@ -17,11 +17,17 @@
 #   "exclude":       stories whose HEADLINE contains any of these words are dropped.
 #   "max_items":     most stories shown per tab (default 30).
 #   "fallback":      tab name for stories that match no keywords (default "Other").
-#   "background":    picture shown behind the page for this topic, e.g. "backgrounds/cyprus.jpg".
-#                    (default: backgrounds/<id>.svg). Put your own photo in the backgrounds folder.
+#   "photo":         real background photos from Wikimedia Commons, tried in order: [("File name.jpg", "credit")].
+#                    The site downloads the first one that works each time it builds.
+#   "background":    your OWN picture for this topic, e.g. "backgrounds/cyprus.jpg" (upload it to the
+#                    backgrounds folder). It wins over "photo". If nothing works, a drawn
+#                    illustration (backgrounds/<id>.svg) is used.
 # ---------------------------------------------------------------
 
 SITE_TITLE = "My News"
+
+# Background for the Saved page (same format as "photo" above).
+SAVED_PHOTO = [("Long Room Interior, Trinity College Dublin, Ireland - Diliff.jpg", "Diliff, CC BY-SA 3.0")]
 
 # Nothing older than this is ever shown in the feed (saved items are kept forever).
 MAX_AGE_HOURS = 72   # 3 days
@@ -33,6 +39,8 @@ BIG_STORIES = {
     "hours": 48,          # only look at the last 48 hours
     "min_sources": 2,     # a story needs at least 2 different outlets to count as "big"
     "max_items": 30,
+    "photo": [("Earthlights dmsp.jpg", "NASA, public domain"),
+              ("The Earth seen from Apollo 17.jpg", "NASA, public domain")],
     "sources": [
         {"type": "rss", "name": "BBC", "url": "https://feeds.bbci.co.uk/news/world/rss.xml"},
         {"type": "rss", "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
@@ -107,6 +115,7 @@ TOPICS = [
         "name": "Local news",
         "color": "#E2693A",
         "fallback": "London",
+        "photo": [("London Eye Twilight April 2006.jpg", "Diliff, CC BY 2.5")],
         "sources": [
             {"type": "gnews", "q": "\"North Acton\" OR \"Park Royal\" OR \"Old Oak Common\" OR \"East Acton\" OR \"Acton London\"", "lang": "en"},
             {"type": "gnews", "q": "Ealing OR \"West London\" OR Hammersmith OR \"White City\"", "lang": "en"},
@@ -137,6 +146,7 @@ TOPICS = [
         "id": "fener",
         "name": "Fenerbahçe",
         "color": "#E0A800",
+        "photo": [("Sukrusaracoglu.jpg", "Wikimedia Commons")],
         "sources": [
             {"type": "gnews", "q": "Fenerbahçe", "lang": "tr"},
             {"type": "gnews", "q": "Fenerbahçe", "lang": "en"},
@@ -181,6 +191,7 @@ TOPICS = [
         "id": "socialism",
         "name": "Socialism",
         "color": "#D6362F",
+        "photo": [("Traditional Workers May Day Rally and March Chicago Illinois 5-1-18 1225 (41859191911).jpg", "Wikimedia Commons, CC BY-SA")],
         "sources": [
             {"type": "youtube", "handle": "@SecondThought"},
             {"type": "rss", "name": "Jacobin", "url": "https://jacobin.com/feed"},
@@ -193,6 +204,8 @@ TOPICS = [
         "id": "cyprus",
         "name": "Northern Cyprus",
         "color": "#0F8A7C",
+        "photo": [("Kyrenia 01-2017 img07 Castle bastion.jpg", "A.Savin, Free Art License"),
+                  ("Kyrenia Harbour Panorama, North Cyprus.jpg", "Zeki Murad, Wikimedia Commons")],
         "sources": [
             {"type": "gnews", "q": "KKTC OR \"Kuzey Kıbrıs\"", "lang": "tr"},
             {"type": "gnews", "q": "site:kibrispostasi.com", "lang": "tr"},
@@ -228,6 +241,7 @@ TOPICS = [
         "id": "natural",
         "name": "Natural living",
         "color": "#5B9A2E",
+        "photo": [("Dülmen, Umland, Sonnenaufgang -- 2012 -- 8069.jpg", "Dietmar Rabich, CC BY-SA 4.0")],
         "sources": [
             {"type": "gnews", "q": "\"chemical-free\" OR \"pesticide-free\" OR \"organic food\"", "lang": "en"},
             {"type": "gnews", "q": "\"food additives\" OR \"ultra-processed\" OR \"pesticide residue\"", "lang": "en"},
@@ -267,6 +281,43 @@ TOPICS = [
                 "clothing", "clothes", "fashion", "textile", "fabric", "organic cotton", "linen", "hemp", "wool",
                 "plastic-free", "microfibre", "microfiber", "polyester", "synthetic", "dye", "pfas", "apparel",
                 "garment", "natural fibre", "natural fiber", "giyim", "kumaş", "tekstil", "pamuk", "moda"]},
+        ],
+    },
+    {
+        "id": "entertainment",
+        "name": "Entertainment",
+        "color": "#E0457B",
+        "photo": [("Columbia City Cinema main hall.jpg", "Joe Mabel, CC BY-SA 3.0")],
+        "sources": [
+            {"type": "rss", "name": "Variety", "url": "https://variety.com/feed/"},
+            {"type": "rss", "name": "The Hollywood Reporter", "url": "https://www.hollywoodreporter.com/feed/"},
+            {"type": "rss", "name": "Deadline", "url": "https://deadline.com/feed/"},
+            {"type": "rss", "name": "Screen Rant", "url": "https://screenrant.com/feed/"},
+            {"type": "rss", "name": "IGN", "url": "https://feeds.feedburner.com/ign/all"},
+            {"type": "rss", "name": "Eurogamer", "url": "https://www.eurogamer.net/feed"},
+            {"type": "rss", "name": "PC Gamer", "url": "https://www.pcgamer.com/rss/"},
+            {"type": "rss", "name": "Rock Paper Shotgun", "url": "https://www.rockpapershotgun.com/feed"},
+            {"type": "rss", "name": "Polygon", "url": "https://www.polygon.com/rss/index.xml"},
+            {"type": "rss", "name": "Pitchfork", "url": "https://pitchfork.com/feed/feed-news/rss"},
+            {"type": "rss", "name": "NME", "url": "https://www.nme.com/feed"},
+            {"type": "gnews", "q": "movie OR \"box office\" OR trailer OR \"new film\"", "lang": "en"},
+            {"type": "gnews", "q": "\"video game\" OR PS5 OR Xbox OR Nintendo OR Steam", "lang": "en"},
+            {"type": "gnews", "q": "film OR dizi OR fragman OR Netflix OR \"video oyun\"", "lang": "tr"},
+        ],
+        "subcategories": [
+            {"name": "Movies", "keywords": [
+                "movie", "film", "box office", "trailer", "cinema", "oscar", "hollywood", "sequel", "franchise",
+                "marvel", "pixar", "cannes", "sundance", "screenplay", "vizyon", "sinema", "fragman", "yönetmen"]},
+            {"name": "TV & streaming", "keywords": [
+                "series", "tv show", "netflix", "hbo", "disney+", "prime video", "streaming", "season", "episode",
+                "showrunner", "sitcom", "emmy", "renewed", "apple tv", "dizi", "bölüm", "sezon"]},
+            {"name": "Games", "keywords": [
+                "=game", "=games", "gaming", "video game", "playstation", "=ps5", "xbox", "nintendo", "steam",
+                "=gta", "=dlc", "patch", "rpg", "indie", "esports", "konsol", "oyun", "ubisoft", "bethesda",
+                "epic games", "valve"]},
+            {"name": "Music", "keywords": [
+                "album", "song", "singer", "concert", "tour", "grammy", "billboard", "rapper", "band", "spotify",
+                "müzik", "şarkı", "konser", "albüm", "festival"]},
         ],
     },
 ]

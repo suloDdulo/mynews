@@ -303,6 +303,63 @@ def add_missing_images(cluster_lists):
         list(pool.map(work, todo))
 
 
+# ---------------------------------------------------------------- background photos
+
+COMMONS_UA = "MyNewsReader/1.0 (personal news page on GitHub Pages; python-urllib)"
+
+
+def download_photo(key, candidates):
+    """Download the first working photo from Wikimedia Commons into site/backgrounds.
+    Returns (web path, credit text, file name) or None."""
+    for name, credit in candidates:
+        for width in (1920, 1280, 960):  # smaller if the original isn't that wide
+            url = ("https://commons.wikimedia.org/wiki/Special:FilePath/"
+                   + urllib.parse.quote(name.replace(" ", "_")) + f"?width={width}")
+            try:
+                data = fetch(url, {"User-Agent": COMMONS_UA}, limit=8_000_000)
+            except Exception:
+                continue
+            is_jpg = data[:3] == b"\xff\xd8\xff"
+            is_png = data[:8] == b"\x89PNG\r\n\x1a\n"
+            if len(data) < 20000 or len(data) >= 8_000_000 or not (is_jpg or is_png):
+                continue
+            folder = OUT / "backgrounds"
+            folder.mkdir(parents=True, exist_ok=True)
+            fname = f"{key}-photo{'.jpg' if is_jpg else '.png'}"
+            (folder / fname).write_bytes(data)
+            return f"backgrounds/{fname}", credit, name
+    return None
+
+
+def resolve_backgrounds(items):
+    """items: [(key, display name, section dict or None, photo candidates)].
+    Returns ({key: web path}, [credits], [health rows])."""
+    def run(item):
+        key, _, sec, photos = item
+        own = (sec or {}).get("background")
+        if own:
+            return item, ("own", own, None, None)
+        got = download_photo(key, photos) if photos else None
+        return item, ("photo",) + got if got else ("none", None, None, None)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(run, items))
+    paths, credits, health = {}, [], []
+    for (key, label_, sec, photos), (kind, path, credit, name) in results:
+        if kind == "own":
+            paths[key] = path
+            health.append((label_, "Background: your own file", True, path))
+        elif kind == "photo":
+            paths[key] = path
+            credits.append((label_, credit, name))
+            health.append((label_, "Background photo", True, name))
+        else:
+            paths[key] = f"backgrounds/{key}.svg"
+            health.append((label_, "Background photo", False,
+                           "download failed - showing the drawn illustration instead"))
+    return paths, credits, health
+
+
 # ---------------------------------------------------------------- rendering
 
 def esc(s):
@@ -353,7 +410,7 @@ def render_block(clusters, topic):
     return inner
 
 
-def render_section(s, blocks):
+def render_section(s, blocks, bg):
     name = s["name"]
     if not blocks[0][2]:
         inner = '<p class="empty">Nothing from the last 3 days yet. Check "Source health" at the bottom.</p>'
@@ -366,7 +423,6 @@ def render_section(s, blocks):
         inner = chips + "".join(
             f'<div class="sub" data-sub="{k}"{"" if i == 0 else " hidden"}>{render_block(cl, name)}</div>'
             for i, (k, label, cl) in enumerate(blocks))
-    bg = s.get("background") or f"backgrounds/{s['id']}.svg"
     return (f'<section class="topic" id="{s["id"]}" data-bg="{esc(bg)}" style="--c:{s["color"]}" hidden>'
             f'<h2>{esc(name)}</h2>{inner}</section>')
 
@@ -396,25 +452,34 @@ def main():
                    f'<span class="n"></span></a>')
 
     add_missing_images([cl for blocks in all_blocks for (_, _, cl) in blocks])
-    body = [render_section(s, b) for s, b in zip(sections, all_blocks)]
+    OUT.mkdir(exist_ok=True)
+    if (ROOT / "backgrounds").is_dir():
+        shutil.copytree(ROOT / "backgrounds", OUT / "backgrounds", dirs_exist_ok=True)
+    bg_items = [(s["id"], s["name"], s, s.get("photo")) for s in sections]
+    bg_items.append(("saved", "Saved", None, getattr(config, "SAVED_PHOTO", None)))
+    bgs, credits, bg_health = resolve_backgrounds(bg_items)
+    health.extend(bg_health)
+    body = [render_section(s, b, bgs[s["id"]]) for s, b in zip(sections, all_blocks)]
     for s, blocks in zip(sections, all_blocks):
         print(f'{s["name"]}: ' + ", ".join(f"{label} {len(cl)}" for _, label, cl in blocks))
 
     rows = "".join(
         f'<tr class="{"ok" if ok else "bad"}"><td>{esc(sec)}</td><td>{esc(name)}</td>'
-        f'<td>{"%d items" % info if ok else esc(info)}</td></tr>' for sec, name, ok, info in health)
+        f'<td>{esc(info) if isinstance(info, str) else "%d items" % info}</td></tr>' for sec, name, ok, info in health)
     page = (Path(ROOT / "template.html").read_text(encoding="utf-8")
             .replace("{{TITLE}}", esc(config.SITE_TITLE))
             .replace("{{NAV}}", "".join(nav))
             .replace("{{SECTIONS}}", "".join(body))
             .replace("{{HEALTH}}", rows)
+            .replace("{{SAVED_BG}}", esc(bgs["saved"]))
+            .replace("{{CREDITS}}", "".join(
+                f'<li>{esc(lbl)}: <a href="https://commons.wikimedia.org/wiki/File:'
+                f'{urllib.parse.quote(nm.replace(" ", "_"))}" target="_blank" rel="noopener noreferrer">'
+                f'{esc(nm)}</a> &mdash; {esc(cr)}</li>' for lbl, cr, nm in credits))
             .replace("{{UPDATED}}", NOW.isoformat()))
-    OUT.mkdir(exist_ok=True)
     (OUT / "index.html").write_text(page, encoding="utf-8")
     for f in ("manifest.webmanifest", "icon.svg"):
         shutil.copy(ROOT / f, OUT / f)
-    if (ROOT / "backgrounds").is_dir():
-        shutil.copytree(ROOT / "backgrounds", OUT / "backgrounds", dirs_exist_ok=True)
     failed = sum(1 for h in health if not h[2])
     print(f"Done. {len(health) - failed} sources OK, {failed} failed. Open site/index.html")
 
