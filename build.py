@@ -7,6 +7,7 @@ import shutil
 import unicodedata
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -15,6 +16,7 @@ from pathlib import Path
 import feedparser
 
 import config
+import sources
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "site"
@@ -177,7 +179,7 @@ def similar(a, b):
     return inter >= 3 or (inter >= 2 and inter / len(a | b) >= 0.4)
 
 
-def cluster(items):
+def cluster(items, dedupe=True):
     """Group articles about the same story. Returns a list of clusters (newest first)."""
     toks = [tokens(i["title"]) for i in items]
     parent = list(range(len(items)))
@@ -199,6 +201,9 @@ def cluster(items):
     result = []
     for g in groups.values():
         g.sort(key=lambda x: x["dt"], reverse=True)
+        if not dedupe:
+            result.append(g)
+            continue
         seen, uniq = set(), []
         for it in g:  # one entry per outlet
             if it["outlet"] not in seen:
@@ -225,8 +230,8 @@ def classify(c, subcats, fallback="Other"):
     return best
 
 
-def collect(section, pool_results):
-    """All stories of a section, grouped by event, best first (no length limit yet)."""
+def raw_items(section, pool_results):
+    """Every usable article of a section (after the exclude list, without duplicates)."""
     items, seen = [], set()
     exclude = section.get("exclude", [])
     for src, res in pool_results:
@@ -242,6 +247,12 @@ def collect(section, pool_results):
                 continue
             seen.update([key, it["link"]])
             items.append(it)
+    return items
+
+
+def collect(section, pool_results):
+    """All stories of a section, grouped by event, best first (no length limit yet)."""
+    items = raw_items(section, pool_results)
     minimum = section.get("min_sources", 1)
     subcats = section.get("subcategories", [])
     clusters = []
@@ -301,6 +312,53 @@ def add_missing_images(cluster_lists):
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         list(pool.map(work, todo))
+
+
+# ---------------------------------------------------------------- extras: trending, labels, data
+
+TREND_STOP = set("""people world year years first last other could their there while still amid during against between
+through under three four five those these being into than just like back make made take need more most many some report
+reports reportedly officials official says said will after before about over today latest live video watch update new
+news week weeks month months time times says say tells told may might must also very much even only both each every
+should would where what when which who whom whose whether here then them they have been were with from this that your""".split())
+
+
+def flat(s):
+    return " " + re.sub(r"[^a-z0-9]+", " ", norm(s)).strip() + " "
+
+
+def key_of(name):
+    return re.sub(r"[^a-z0-9]+", " ", norm(name)).strip()
+
+
+def compute_trending(articles):
+    cutoff = NOW - timedelta(hours=getattr(config, "TRENDING_HOURS", 24))
+    need = getattr(config, "TRENDING_MIN_OUTLETS", 3)
+    stems = {}
+    for a in articles:
+        if a["dt"] < cutoff:
+            continue
+        for w in set(re.findall(r"\w+", a["title"])):
+            k = key_of(w)
+            if len(k) < 4 or k.isdigit() or k in STOP or k in TREND_STOP:
+                continue
+            d = stems.setdefault(k[:6], {"out": set(), "forms": Counter()})
+            d["out"].add(a["outlet"])
+            d["forms"][w] += 1
+    ranked = sorted(((len(d["out"]), k) for k, d in stems.items() if len(d["out"]) >= need), reverse=True)
+    return [{"w": stems[k]["forms"].most_common(1)[0][0], "n": n} for n, k in ranked[:14]]
+
+
+def build_label_table():
+    return {key_of(name): list(v) for name, v in sources.INFO.items()}
+
+
+def label_for(table, outlet):
+    n, best = key_of(outlet), None
+    for k in table:
+        if (n == k or n.startswith(k + " ")) and (best is None or len(k) > len(best)):
+            best = k
+    return best
 
 
 # ---------------------------------------------------------------- background photos
@@ -369,50 +427,49 @@ def esc(s):
 BOOKMARK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>')
 
 
-def render_item(c, mode, topic):
+def render_item(c, mode, topic, ctx):
     items = c["items"]
     top = items[0]
     cid = hashlib.sha1(top["link"].encode()).hexdigest()[:10]
     ts = int(top["dt"].timestamp())
-    read = next((i["link"] for i in items if "news.google.com" not in i["link"]), top["link"])
-    data = {"id": cid, "title": top["title"], "link": top["link"], "read": read, "outlet": top["outlet"],
-            "img": c["img"], "ts": ts, "topic": topic}
+    gid = ctx["gid"].get(top["link"])
+    outlets = sorted({i["outlet"] for i in items})
+    data = {"id": cid, "title": top["title"], "link": top["link"], "outlet": top["outlet"],
+            "img": c["img"], "ts": ts, "topic": topic, "g": gid}
     img = ""
     if c["img"]:
         img = (f'<a class="media" href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer" tabindex="-1">'
                f'<img src="{esc(c["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>')
-    kick = esc(top["outlet"])
+    kick = f'<button type="button" class="src" data-o="{esc(top["outlet"])}">{esc(top["outlet"])}</button>'
     if top["youtube"]:
-        kick += ' <span class="yt">video</span>'
+        kick += '<span class="yt">video</span>'
     kick += '<time data-ts="%d"></time>' % ts
-    if len(items) > 1:
-        kick += f'<span class="cnt">{len(items)} outlets</span>'
-    more = ""
-    if len(items) > 1:
-        rows = "".join(
-            f'<li><a href="{esc(i["link"])}" target="_blank" rel="noopener noreferrer">{esc(i["outlet"])}</a>'
-            f'<span>{esc(i["title"])}</span></li>' for i in items[1:])
-        more = f'<details><summary>Also covered by</summary><ul>{rows}</ul></details>'
+    pills = ""
+    n_out = ctx["gsize"].get(gid, 1)
+    if n_out >= 2:
+        pills += f'<button type="button" class="pill cmp">Compare {n_out}</button>'
+    pills += '<button type="button" class="pill fs" aria-pressed="false">Follow story</button>'
+    titles_flat = flat(" ".join(i["title"] for i in items))
     return (f'<article class="it {mode}{"" if c["img"] else " noimg"}" data-id="{cid}" '
-            f'data-item="{esc(json.dumps(data, ensure_ascii=False))}">{img}'
+            f'data-item="{esc(json.dumps(data, ensure_ascii=False))}" '
+            f'data-outlets="{esc(json.dumps(outlets, ensure_ascii=False))}" data-n="{esc(titles_flat)}">{img}'
             f'<div class="txt"><div class="kick">{kick}</div>'
             f'<h3><a href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer">{esc(top["title"])}</a></h3>'
-            f'<button type="button" class="simp">&#10022; Simplify</button>'
-            f'{more}</div>'
+            f'<div class="pills">{pills}</div></div>'
             f'<button type="button" class="save" aria-label="Save to a collection" aria-pressed="false">{BOOKMARK}</button>'
             f'</article>')
 
 
-def render_block(clusters, topic):
-    inner = render_item(clusters[0], "hero", topic)
+def render_block(clusters, topic, ctx):
+    inner = render_item(clusters[0], "hero", topic, ctx)
     if clusters[1:5]:
-        inner += '<div class="grid">' + "".join(render_item(c, "card", topic) for c in clusters[1:5]) + "</div>"
+        inner += '<div class="grid">' + "".join(render_item(c, "card", topic, ctx) for c in clusters[1:5]) + "</div>"
     if clusters[5:]:
-        inner += '<div class="list">' + "".join(render_item(c, "row", topic) for c in clusters[5:]) + "</div>"
+        inner += '<div class="list">' + "".join(render_item(c, "row", topic, ctx) for c in clusters[5:]) + "</div>"
     return inner
 
 
-def render_section(s, blocks, bg):
+def render_section(s, blocks, bg, ctx):
     name = s["name"]
     if not blocks[0][2]:
         inner = '<p class="empty">Nothing from the last 3 days yet. Check "Source health" at the bottom.</p>'
@@ -422,8 +479,10 @@ def render_section(s, blocks, bg):
             chips = '<div class="subs">' + "".join(
                 f'<button type="button" class="chip" data-sub="{k}" aria-pressed="{"true" if i == 0 else "false"}">'
                 f'{esc(label)} <span>{len(cl)}</span></button>' for i, (k, label, cl) in enumerate(blocks)) + "</div>"
+        if s["id"] == "big":
+            chips = '<div class="trend"></div>' + chips
         inner = chips + "".join(
-            f'<div class="sub" data-sub="{k}"{"" if i == 0 else " hidden"}>{render_block(cl, name)}</div>'
+            f'<div class="sub" data-sub="{k}"{"" if i == 0 else " hidden"}>{render_block(cl, name, ctx)}</div>'
             for i, (k, label, cl) in enumerate(blocks))
     return (f'<section class="topic" id="{s["id"]}" data-bg="{esc(bg)}" style="--c:{s["color"]}" hidden>'
             f'<h2>{esc(name)}</h2>{inner}</section>')
@@ -454,6 +513,22 @@ def main():
                    f'<span class="n"></span></a>')
 
     add_missing_images([cl for blocks in all_blocks for (_, _, cl) in blocks])
+
+    # every usable article on the site (used by search, following, trending, compare coverage)
+    articles, seen_links = [], set()
+    for s in sections:
+        mine = [(src, res) for (sec, src), res in zip(jobs, results) if sec is s]
+        for it in raw_items(s, mine):
+            if it["link"] in seen_links:
+                continue
+            seen_links.add(it["link"])
+            it["sec"] = s["id"]
+            articles.append(it)
+    groups = cluster(articles, dedupe=False)
+    gid = {it["link"]: gi for gi, g in enumerate(groups) for it in g}
+    gsize = {gi: len({i["outlet"] for i in g}) for gi, g in enumerate(groups)}
+    ctx = {"gid": gid, "gsize": gsize}
+
     OUT.mkdir(exist_ok=True)
     if (ROOT / "backgrounds").is_dir():
         shutil.copytree(ROOT / "backgrounds", OUT / "backgrounds", dirs_exist_ok=True)
@@ -461,9 +536,34 @@ def main():
     bg_items.append(("saved", "Saved", None, getattr(config, "SAVED_PHOTO", None)))
     bgs, credits, bg_health = resolve_backgrounds(bg_items)
     health.extend(bg_health)
-    body = [render_section(s, b, bgs[s["id"]]) for s, b in zip(sections, all_blocks)]
+    body = [render_section(s, b, bgs[s["id"]], ctx) for s, b in zip(sections, all_blocks)]
     for s, blocks in zip(sections, all_blocks):
         print(f'{s["name"]}: ' + ", ".join(f"{label} {len(cl)}" for _, label, cl in blocks))
+
+    label_table = build_label_table()
+    seen_outlets = Counter(a["outlet"] for a in articles)
+    unlabelled = [o for o, _ in seen_outlets.most_common() if label_for(label_table, o) is None][:40]
+    rec = []
+    for a in sorted(articles, key=lambda x: x["dt"], reverse=True):
+        r = {"id": hashlib.sha1(a["link"].encode()).hexdigest()[:10], "t": a["title"], "l": a["link"],
+             "o": a["outlet"], "ts": int(a["dt"].timestamp()), "s": a["sec"], "g": gid[a["link"]]}
+        if a["img"]:
+            r["i"] = a["img"]
+        rec.append(r)
+    data = {
+        "articles": rec,
+        "secs": {s["id"]: {"n": s["name"], "c": s["color"]} for s in sections},
+        "trend": compute_trending(articles),
+        "sources": label_table,
+        "types": sources.TYPES,
+        "stop": sorted(STOP | TREND_STOP),
+        "related": [{"keys": [key_of(k)], "terms": [key_of(x) for x in v]}
+                    for k, v in getattr(config, "RELATED", {}).items()],
+    }
+    data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    print(f"{len(articles)} articles, {len(groups)} story groups, trending: "
+          + ", ".join(t["w"] for t in data["trend"][:6]))
+    unl_html = ", ".join(esc(o) for o in unlabelled) or "none"
 
     rows = "".join(
         f'<tr class="{"ok" if ok else "bad"}"><td>{esc(sec)}</td><td>{esc(name)}</td>'
@@ -473,6 +573,8 @@ def main():
             .replace("{{NAV}}", "".join(nav))
             .replace("{{SECTIONS}}", "".join(body))
             .replace("{{HEALTH}}", rows)
+            .replace("{{UNLABELLED}}", unl_html)
+            .replace("{{DATA}}", data_json)
             .replace("{{SAVED_BG}}", esc(bgs["saved"]))
             .replace("{{CREDITS}}", "".join(
                 f'<li>{esc(lbl)}: <a href="https://commons.wikimedia.org/wiki/File:'

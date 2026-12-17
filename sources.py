@@ -1,0 +1,95 @@
+# ---------------------------------------------------------------
+#  WHO OWNS / FUNDS EACH OUTLET   (you can edit this file)
+# ---------------------------------------------------------------
+# Format:  "Outlet name": ("Country", "type", "one-line note"),
+# The name is matched ignoring capitals, accents and extra words, so "BBC" also covers "BBC News" and "BBC London".
+# These are short summaries from general knowledge. Ownership changes, so check an outlet's own "About" page.
+# Outlets with no entry simply show "No label yet" (the page lists them at the bottom so you can add them).
+
+TYPES = {
+    "public":    "Public broadcaster",
+    "state":     "State-funded",
+    "nonprofit": "Nonprofit",
+    "reader":    "Reader-funded",
+    "private":   "Private company",
+    "owner":     "Owner-controlled",
+    "creator":   "Independent creator",
+    "agency":    "News agency",
+    "club":      "Official club channel",
+}
+
+INFO = {
+    # --- world news
+    "BBC": ("UK", "public", "Public broadcaster, funded mainly by the UK TV licence fee."),
+    "Al Jazeera": ("Qatar", "state", "Funded by the state of Qatar."),
+    "DW": ("Germany", "public", "Public international broadcaster, funded from the German federal budget."),
+    "Deutsche Welle": ("Germany", "public", "Public international broadcaster, funded from the German federal budget."),
+    "The Guardian": ("UK", "reader", "Owned by the Scott Trust, a not-for-profit trust. Funded by reader contributions, subscriptions and ads."),
+    "Guardian": ("UK", "reader", "Owned by the Scott Trust, a not-for-profit trust. Funded by reader contributions, subscriptions and ads."),
+    "NPR": ("US", "nonprofit", "Nonprofit public radio network. Funded by member stations, donations, sponsors and some public money."),
+    "France 24": ("France", "state", "International news channel funded by the French state."),
+    "Sky News": ("UK", "private", "Owned by Sky (part of Comcast). Commercial."),
+    "CBS News": ("US", "private", "Owned by Paramount. Commercial, funded by advertising."),
+    "ABC News": ("US", "private", "Owned by Disney. Commercial, funded by advertising."),
+    "CNN": ("US", "private", "Owned by Warner Bros. Discovery (ownership may be changing). Commercial."),
+    "Fox News": ("US", "private", "Owned by Fox Corporation (Murdoch family). Commercial."),
+    "The New York Times": ("US", "private", "Listed company controlled by the Ochs-Sulzberger family. Subscriptions and ads."),
+    "New York Times": ("US", "private", "Listed company controlled by the Ochs-Sulzberger family. Subscriptions and ads."),
+    "The Washington Post": ("US", "owner", "Owned personally by Jeff Bezos. Subscriptions and ads."),
+    "Washington Post": ("US", "owner", "Owned personally by Jeff Bezos. Subscriptions and ads."),
+    "Bloomberg": ("US", "owner", "Owned by Michael Bloomberg. Sells financial data and subscriptions."),
+    "Politico": ("US", "private", "Owned by Axel Springer. Subscriptions and ads."),
+    "The Independent": ("UK", "private", "Privately owned, online only. Funded by advertising."),
+    "Financial Times": ("UK", "private", "Owned by Nikkei Inc. of Japan. Subscriptions."),
+    "The Times": ("UK", "owner", "Owned by News UK (Murdoch family's News Corp). Subscriptions."),
+    "The Sun": ("UK", "owner", "Owned by News UK (Murdoch family's News Corp). Advertising."),
+    "Daily Mail": ("UK", "owner", "Owned by DMG Media (Rothermere family). Advertising."),
+    "Middle East Eye": ("UK", "private", "London-based online outlet. Says it is editorially independent."),
+    "Reuters": ("UK/US", "agency", "News agency owned by Thomson Reuters. Sells news to other outlets."),
+    "Associated Press": ("US", "agency", "Not-for-profit cooperative owned by its member news organisations."),
+    "AP": ("US", "agency", "Not-for-profit cooperative owned by its member news organisations."),
+    "AFP": ("France", "agency", "News agency with public-service status. A large part of its income comes from state subscriptions."),
+    "Agence France-Presse": ("France", "agency", "News agency with public-service status. A large part of its income comes from state subscriptions."),
+    # --- London
+    "Evening Standard": ("UK", "owner", "Free London paper owned by Evgeny Lebedev. Funded by advertising."),
+    "MyLondon": ("UK", "private", "Local news site of Reach plc (a listed company). Funded by advertising."),
+    # --- Turkey / Cyprus
+    "Hürriyet": ("Turkey", "private", "Owned by the Demirören Group, a private conglomerate."),
+    "Hurriyet Daily News": ("Turkey", "private", "English edition of Hürriyet, owned by the Demirören Group."),
+    "CNN Türk": ("Turkey", "private", "Owned by the Demirören Group, a private conglomerate."),
+    "Fanatik": ("Turkey", "private", "Sports daily, part of the Demirören Group."),
+    "Sabah": ("Turkey", "private", "Part of Turkuvaz Media Group, a private conglomerate."),
+    "Daily Sabah": ("Turkey", "private", "English edition of Sabah, part of Turkuvaz Media Group."),
+    "Fotomaç": ("Turkey", "private", "Sports daily, part of Turkuvaz Media Group."),
+    "NTV": ("Turkey", "private", "Owned by the Doğuş Group, a private conglomerate."),
+    "TRT": ("Turkey", "state", "Turkey's public broadcaster, funded by the state."),
+    "Anadolu": ("Turkey", "agency", "Turkey's state news agency."),
+    "Cumhuriyet": ("Turkey", "nonprofit", "Daily newspaper owned by the Cumhuriyet Foundation."),
+    "bianet": ("Turkey", "nonprofit", "Independent media project. Funded by grants and donations."),
+    "Kıbrıs Postası": ("Northern Cyprus", "private", "Privately owned daily newspaper."),
+    "Yenidüzen": ("Northern Cyprus", "private", "Privately owned daily newspaper."),
+    "BRT": ("Northern Cyprus", "state", "Public broadcaster of Northern Cyprus."),
+    "Cyprus Mail": ("Cyprus", "private", "Privately owned English-language daily in the Republic of Cyprus."),
+    "Fenerbahçe SK": ("Turkey", "club", "Official channel of Fenerbahçe Sports Club. Not independent journalism."),
+    # --- left / socialism
+    "Jacobin": ("US", "reader", "Socialist magazine funded mainly by subscriptions and donations."),
+    "Peoples Dispatch": ("Global", "nonprofit", "Independent left-leaning media project. Check their About page for funding."),
+    "Second Thought": ("US", "creator", "Independent YouTube creator, supported by viewers (Patreon) and ads."),
+    # --- environment / natural living
+    "Civil Eats": ("US", "nonprofit", "Nonprofit food-system news site. Funded by foundations and donors."),
+    "Mongabay": ("US", "nonprofit", "Nonprofit environmental news. Funded by grants and donations."),
+    "Grist": ("US", "nonprofit", "Nonprofit climate news. Funded by foundations and donors."),
+    "Carbon Brief": ("UK", "nonprofit", "UK climate-science news site. Funded by philanthropic foundations."),
+    # --- entertainment
+    "Variety": ("US", "private", "Owned by Penske Media. Advertising and subscriptions."),
+    "The Hollywood Reporter": ("US", "private", "Owned by Penske Media. Advertising and subscriptions."),
+    "Deadline": ("US", "private", "Owned by Penske Media. Advertising and subscriptions."),
+    "Screen Rant": ("Canada", "private", "Owned by Valnet. Funded by advertising."),
+    "IGN": ("US", "private", "Owned by Ziff Davis. Funded by advertising."),
+    "Eurogamer": ("UK", "private", "Part of IGN Entertainment (Ziff Davis). Funded by advertising."),
+    "PC Gamer": ("UK/US", "private", "Owned by Future plc. Funded by advertising."),
+    "Rock Paper Shotgun": ("UK", "private", "PC games site owned by a private media company. Funded by advertising."),
+    "Polygon": ("US", "private", "Games and entertainment site. Funded by advertising."),
+    "Pitchfork": ("US", "private", "Music site owned by Condé Nast."),
+    "NME": ("UK", "private", "Owned by BandLab Technologies. Funded by advertising."),
+}

@@ -26,6 +26,30 @@
 
 SITE_TITLE = "My News"
 
+# Trending words: words used by at least this many different outlets in the last N hours.
+TRENDING_HOURS = 24
+TRENDING_MIN_OUTLETS = 3
+
+# Search: when you search a word on the left, stories with these RELATED words are shown too (marked "related").
+# This is a simple word list, not AI. Add your own lines. Matching ignores capitals and accents.
+RELATED = {
+    "wildfire": ["wildfires", "bushfire", "forest fire", "orman yangını", "blaze"],
+    "organic": ["organik", "pesticide-free", "chemical-free", "natural farming", "agroecology"],
+    "pesticide": ["pestisit", "glyphosate", "herbicide", "chemical-free"],
+    "climate": ["iklim", "global warming", "emissions", "carbon", "heatwave"],
+    "coal": ["kömür", "power plant", "fossil fuel", "termik santral"],
+    "solar": ["güneş enerjisi", "renewable", "photovoltaic"],
+    "plastic": ["microplastic", "plastic-free", "polyester", "synthetic fibre"],
+    "fenerbahce": ["fener", "kanarya", "sarı lacivert", "kadıköy"],
+    "cyprus": ["kıbrıs", "kktc", "trnc", "girne", "kyrenia", "lefkoşa", "nicosia", "gazimağusa", "famagusta"],
+    "kibris": ["cyprus", "kktc", "girne", "lefkoşa"],
+    "socialism": ["sosyalizm", "marxism", "social democracy", "labour movement", "workers"],
+    "film": ["movie", "sinema", "cinema", "trailer"],
+    "game": ["oyun", "gaming", "playstation", "xbox", "nintendo"],
+    "acton": ["ealing", "park royal", "old oak", "white city", "west london"],
+    "inflation": ["enflasyon", "prices", "cost of living"],
+}
+
 # Background for the Saved page (same format as "photo" above).
 SAVED_PHOTO = [("Long Room Interior, Trinity College Dublin, Ireland - Diliff.jpg", "Diliff, CC BY-SA 3.0")]
 
