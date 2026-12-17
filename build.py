@@ -374,7 +374,8 @@ def render_item(c, mode, topic):
     top = items[0]
     cid = hashlib.sha1(top["link"].encode()).hexdigest()[:10]
     ts = int(top["dt"].timestamp())
-    data = {"id": cid, "title": top["title"], "link": top["link"], "outlet": top["outlet"],
+    read = next((i["link"] for i in items if "news.google.com" not in i["link"]), top["link"])
+    data = {"id": cid, "title": top["title"], "link": top["link"], "read": read, "outlet": top["outlet"],
             "img": c["img"], "ts": ts, "topic": topic}
     img = ""
     if c["img"]:
@@ -396,6 +397,7 @@ def render_item(c, mode, topic):
             f'data-item="{esc(json.dumps(data, ensure_ascii=False))}">{img}'
             f'<div class="txt"><div class="kick">{kick}</div>'
             f'<h3><a href="{esc(top["link"])}" target="_blank" rel="noopener noreferrer">{esc(top["title"])}</a></h3>'
+            f'<button type="button" class="simp">&#10022; Simplify</button>'
             f'{more}</div>'
             f'<button type="button" class="save" aria-label="Save to a collection" aria-pressed="false">{BOOKMARK}</button>'
             f'</article>')
