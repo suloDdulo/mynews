@@ -230,23 +230,31 @@ def classify(c, subcats, fallback="Other"):
     return best
 
 
+DROPPED = {}  # section id -> [(headline, reason)], shown at the bottom of the page
+
+
 def raw_items(section, pool_results):
-    """Every usable article of a section (after the exclude list, without duplicates)."""
-    items, seen = [], set()
-    exclude = section.get("exclude", [])
+    """Every usable article of a section (after the filters, without duplicates)."""
+    items, seen, dropped = [], set(), []
+    exclude, require = section.get("exclude", []), section.get("require", [])
     for src, res in pool_results:
         if isinstance(res, Exception):
             continue
         for it in res:
-            if exclude:
-                t = norm(it["title"])
-                if any(match(x, t) for x in exclude):
-                    continue
+            text = norm(it["title"] + " " + it.get("text", ""))
+            if exclude and any(match(x, text) for x in exclude):
+                dropped.append((it["title"], "other sport or team"))
+                continue
+            if require and not any(match(x, text) for x in require):
+                dropped.append((it["title"], "no football or club words"))
+                continue
             key = re.sub(r"\W+", "", it["title"].casefold())
             if key in seen or it["link"] in seen:
                 continue
             seen.update([key, it["link"]])
             items.append(it)
+    if exclude or require:
+        DROPPED[section["id"]] = dropped
     return items
 
 
@@ -335,8 +343,9 @@ def compute_trending(articles):
     cutoff = NOW - timedelta(hours=getattr(config, "TRENDING_HOURS", 24))
     need = getattr(config, "TRENDING_MIN_OUTLETS", 3)
     stems = {}
+    only = getattr(config, "TRENDING_FROM", [])
     for a in articles:
-        if a["dt"] < cutoff:
+        if a["dt"] < cutoff or (only and a["sec"] not in only):
             continue
         for w in set(re.findall(r"\w+", a["title"])):
             k = key_of(w)
@@ -449,6 +458,7 @@ def render_item(c, mode, topic, ctx):
     if n_out >= 2:
         pills += f'<button type="button" class="pill cmp">Compare {n_out}</button>'
     pills += '<button type="button" class="pill fs" aria-pressed="false">Follow story</button>'
+    pills += '<button type="button" class="pill sm" hidden>Summarise</button>'
     titles_flat = flat(" ".join(i["title"] for i in items))
     return (f'<article class="it {mode}{"" if c["img"] else " noimg"}" data-id="{cid}" '
             f'data-item="{esc(json.dumps(data, ensure_ascii=False))}" '
@@ -564,6 +574,11 @@ def main():
     print(f"{len(articles)} articles, {len(groups)} story groups, trending: "
           + ", ".join(t["w"] for t in data["trend"][:6]))
     unl_html = ", ".join(esc(o) for o in unlabelled) or "none"
+    names = {x["id"]: x["name"] for x in sections}
+    dropped_html = "".join(
+        f'<p><b>{esc(names[sid])}</b> ({len(items)} hidden, newest listed first)</p><ul>'
+        + "".join(f'<li>{esc(t)} <i>({esc(why)})</i></li>' for t, why in items[:40]) + "</ul>"
+        for sid, items in DROPPED.items() if items) or "<p>Nothing has been hidden by your filters.</p>"
 
     rows = "".join(
         f'<tr class="{"ok" if ok else "bad"}"><td>{esc(sec)}</td><td>{esc(name)}</td>'
@@ -574,6 +589,7 @@ def main():
             .replace("{{SECTIONS}}", "".join(body))
             .replace("{{HEALTH}}", rows)
             .replace("{{UNLABELLED}}", unl_html)
+            .replace("{{DROPPED}}", dropped_html)
             .replace("{{DATA}}", data_json)
             .replace("{{SAVED_BG}}", esc(bgs["saved"]))
             .replace("{{CREDITS}}", "".join(

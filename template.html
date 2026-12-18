@@ -153,6 +153,20 @@ details li a{font-weight:600;margin-right:.5rem;color:var(--ink)}
 #toast{position:fixed;left:50%;bottom:1.5rem;transform:translate(-50%,2rem);opacity:0;pointer-events:none;background:#17202A;color:#fff;padding:.6rem 1rem;border-radius:10px;font-size:.9rem;transition:all .3s;z-index:50;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* summarise with Chrome's built-in AI */
+.pill[hidden]{display:none}
+#smDlg{width:min(40rem,94vw);max-height:90vh;overflow:auto}
+#smHead{margin:.25rem 0 .75rem;font-family:Georgia,serif;color:var(--mute);font-size:.92rem}
+#smDlg ol{padding-left:1.2rem;font-size:.92rem;margin:.5rem 0}#smDlg li{margin:.25rem 0}
+#smText{width:100%;margin:.5rem 0;padding:.6rem .7rem;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:inherit;font-size:.92rem}
+.opts{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.opts select{font:inherit;font-size:.85rem;padding:.35rem .6rem;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+#smOut h5{margin:1.1rem 0 .3rem;font:700 .78rem/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#smOut p{margin:.3rem 0;font-size:1.05rem;line-height:1.55}
+#smOut ul{margin:.3rem 0;padding-left:1.2rem}#smOut li{margin:.3rem 0;font-size:1.02rem;line-height:1.5}
+#smStatus{min-height:1.2rem}
+#smErr{color:#D6362F}
+
 /* subcategory tabs */
 .subs{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.25rem}
 .subs .chip span{color:var(--mute);margin-left:.2rem;font-size:.8rem}
@@ -254,6 +268,7 @@ tr.bad td:last-child{color:#D6362F}
     </section>
     <footer>
       <details><summary>Source health</summary><table>{{HEALTH}}</table></details>
+      <details><summary>Hidden by your filters</summary>{{DROPPED}}<p class="hint">If a football or club-politics story is hidden here by mistake, tell Claude the headline.</p></details>
       <details><summary>Outlets without an ownership label</summary><p>{{UNLABELLED}}</p><p class="hint">Add them in sources.py, or tell Claude.</p></details>
       <details><summary>Photo credits</summary><ul>{{CREDITS}}</ul><p>Background photos from Wikimedia Commons; follow the links for the full licence of each.</p></details>
     </footer>
@@ -262,6 +277,27 @@ tr.bad td:last-child{color:#D6362F}
 
 
 
+<dialog id="smDlg">
+  <div class="dTop"><h4>Summarise (on your computer)</h4><button type="button" class="dClose" aria-label="Close">&#10005;</button></div>
+  <p id="smHead"></p>
+  <ol>
+    <li>Open the article, select <b>just the article text</b>, and copy it.</li>
+    <li>Come back here and paste it below.</li>
+    <li>Press <b>Summarise</b>.</li>
+  </ol>
+  <div class="bar" style="margin-top:.25rem"><a id="smOpen" class="pill" href="#" target="_blank" rel="noopener noreferrer">Open the article</a><button type="button" class="pill" id="smPaste">Paste from clipboard</button></div>
+  <textarea id="smText" rows="7" placeholder="Paste the article text here"></textarea>
+  <div class="opts">
+    <select id="smStyle" aria-label="Style"><option value="key-points">Bullet points</option><option value="tldr">Short paragraph</option></select>
+    <select id="smDetail" aria-label="Detail"><option value="full">Cover every part (longer)</option><option value="brief">Just the main points</option></select>
+    <select id="smLang" aria-label="Language"><option value="en">English</option><option value="same">Same language as the article</option><option value="tr">T&uuml;rk&ccedil;e (if Chrome supports it)</option></select>
+  </div>
+  <div class="bar"><button type="button" id="smGo" class="primary">Summarise</button></div>
+  <p class="hint" id="smStatus" role="status"></p>
+  <p id="smErr"></p>
+  <div id="smOut"></div>
+  <p class="hint">Uses the AI built into desktop Chrome. It runs on your computer and nothing is sent anywhere. It shortens text, but it can miss details and does not guarantee simpler wording, so check the original for anything important.</p>
+</dialog>
 <dialog id="srcDlg">
   <div class="dTop"><h4 id="srcTitle">Source</h4><button type="button" class="dClose" aria-label="Close">&#10005;</button></div>
   <div id="srcCard">
@@ -388,6 +424,7 @@ tr.bad td:last-child{color:#D6362F}
     $$('.it .save').forEach(function(b){var li=b.closest('.it');if(li.closest('#saved'))return;b.setAttribute('aria-pressed',String(isSaved(li.dataset.id)))});
     $$('.it .fs').forEach(function(b){var on=P.stories.some(function(s){return s.id===b.closest('.it').dataset.id});b.setAttribute('aria-pressed',String(on));b.textContent=on?'Following story \u2713':'Follow story'});
     $$('.src').forEach(function(b){b.classList.toggle('f',inList(P.follow,b.dataset.o||b.textContent))});
+    $$('.pill.sm').forEach(function(b){b.hidden=!CAN});
   }
 
   /* ---- one story row, built in the browser (search, following, saved) ---- */
@@ -411,6 +448,7 @@ tr.bad td:last-child{color:#D6362F}
     var pl=el('div','pills');
     if(it.g!=null&&outletsIn(it.g)>=2){var c=el('button','pill cmp','Compare '+outletsIn(it.g));c.type='button';pl.appendChild(c)}
     var f=el('button','pill fs','Follow story');f.type='button';f.setAttribute('aria-pressed','false');pl.appendChild(f);
+    var sm=el('button','pill sm','Summarise');sm.type='button';sm.hidden=true;pl.appendChild(sm);
     t.appendChild(pl);a.appendChild(t);
     var sv=el('button','save');sv.type='button';sv.setAttribute('aria-label','Save to a collection');sv.setAttribute('aria-pressed',opts.saved?'true':'false');sv.innerHTML=ICON;a.appendChild(sv);
     return a;
@@ -653,6 +691,7 @@ tr.bad td:last-child{color:#D6362F}
     if((b=t.closest('.src'))){e.preventDefault();openSource(b.dataset.o||b.textContent);return}
     if((b=t.closest('.cmp'))){e.preventDefault();openCompare(JSON.parse(b.closest('.it').dataset.item));return}
     if((b=t.closest('.fs'))){e.preventDefault();toggleStory(JSON.parse(b.closest('.it').dataset.item));return}
+    if((b=t.closest('.sm'))){e.preventDefault();openSummary(JSON.parse(b.closest('.it').dataset.item));return}
     if((b=t.closest('.subs .chip[data-sub]'))){
       var sec=b.closest('section');
       $$('.subs .chip',sec).forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
@@ -662,6 +701,81 @@ tr.bad td:last-child{color:#D6362F}
   ['click','auxclick'].forEach(function(ev){document.addEventListener(ev,function(e){
     var a=e.target.closest('a'),li=a&&a.closest('.it');if(li&&!li.closest('#saved'))mark(li);
   })});
+
+  /* ---- summarise with Chrome's built-in AI ---- */
+  var CAN=('Summarizer' in self),smDlg=$('#smDlg'),smBusy=false;
+  var SM_CTX='A news article. Write in very simple, everyday words and short sentences. Explain hard words. Keep every important fact: who, what, where, when, how many, and why.';
+  function smStatus(x){$('#smStatus').textContent=x||''}
+  function openSummary(item){
+    $('#smHead').textContent=item.title;$('#smOpen').href=item.link;$('#smOut').textContent='';$('#smErr').textContent='';smStatus('');$('#smText').value='';
+    smDlg.showModal();
+  }
+  function smSplit(text,max){
+    var chunks=[],cur='';
+    function push(){if(cur.trim())chunks.push(cur.trim());cur=''}
+    text.split(/\n+/).map(function(p){return p.trim()}).filter(Boolean).forEach(function(p){
+      var parts=p.length>max?(p.match(/[^.!?]+[.!?]*\s*/g)||[p]):[p];
+      parts.forEach(function(q){
+        while(q.length>max){push();chunks.push(q.slice(0,max));q=q.slice(max)}
+        if((cur+'\n'+q).length>max)push();
+        cur+=(cur?'\n':'')+q;
+      });
+    });
+    push();return chunks;
+  }
+  function smShow(i,n,text){
+    var out=$('#smOut');if(n>1)out.appendChild(el('h5',null,'Part '+i+' of '+n));var ul=null;
+    text.split(/\r?\n/).forEach(function(line){
+      line=line.trim();if(!line){ul=null;return}
+      var b=line.match(/^[-*\u2022]\s+(.*)$/);
+      if(b){if(!ul){ul=document.createElement('ul');out.appendChild(ul)}ul.appendChild(el('li',null,b[1]))}
+      else{ul=null;out.appendChild(el('p',null,line))}
+    });
+  }
+  async function smRun(){
+    if(smBusy)return;
+    if(!CAN){$('#smErr').textContent='This needs desktop Chrome or Edge, version 138 or newer.';return}
+    var text=$('#smText').value.trim();
+    if(text.length<300){$('#smErr').textContent='Paste more of the article first. Select just the article text on the page, copy it, then paste it here.';return}
+    smBusy=true;$('#smGo').disabled=true;$('#smOut').textContent='';$('#smErr').textContent='';
+    try{
+      smStatus("Starting Chrome's built-in AI\u2026");
+      var thorough=$('#smDetail').value==='full',lang=$('#smLang').value;
+      var base={type:$('#smStyle').value,format:'plain-text',length:thorough?'long':'short',sharedContext:SM_CTX};
+      var sets=[{}];
+      if(lang==='en')sets=[{outputLanguage:'en',expectedInputLanguages:['en','tr']},{outputLanguage:'en'},{}];
+      else if(lang==='tr')sets=[{outputLanguage:'tr',expectedInputLanguages:['tr','en']},{}];
+      var s=null,fellBack=false;
+      for(var i=0;i<sets.length&&!s;i++){
+        var o=Object.assign({},base,sets[i]);
+        try{
+          if((await Summarizer.availability(o))==='unavailable')continue;
+          s=await Summarizer.create(Object.assign({},o,{monitor:function(m){m.addEventListener('downloadprogress',function(e){smStatus('Downloading the AI model (one time only): '+Math.round(e.loaded*100)+'%')})}}));
+          fellBack=i>0&&lang!=='same';
+        }catch(e){if(e&&e.name==='NotAllowedError')throw e}
+      }
+      if(!s)throw {name:'Unavailable'};
+      var max=thorough?2000:Math.min((s.inputQuota||4000)*2,12000);
+      var chunks=thorough?smSplit(text,max):[text.slice(0,max)],cut=!thorough&&text.length>max;
+      for(var k=0;k<chunks.length;k++){
+        smStatus(chunks.length>1?'Summarising part '+(k+1)+' of '+chunks.length+'\u2026':'Summarising\u2026');
+        smShow(k+1,chunks.length,await s.summarize(chunks[k],{context:SM_CTX}));
+      }
+      if(s.destroy)s.destroy();
+      smStatus('Done.'+(fellBack?" Chrome could not use the exact language setting, so it chose its own.":'')+(cut?' Only the first part of a long text was used. Choose "Cover every part" to include all of it.':''));
+    }catch(e){
+      smStatus('');
+      $('#smErr').textContent=e&&e.name==='NotAllowedError'?'Chrome needs a fresh click to start its one-time download. Press Summarise again.'
+        :e&&e.name==='Unavailable'?"Chrome says its built-in AI is not available here. It needs desktop Chrome or Edge 138+, a fairly recent computer and plenty of free disk space for a one-time download. Check chrome://on-device-internals for details."
+        :'Something went wrong: '+((e&&e.message)||e);
+    }
+    smBusy=false;$('#smGo').disabled=false;
+  }
+  $('#smGo').addEventListener('click',smRun);
+  $('#smPaste').addEventListener('click',function(){
+    try{navigator.clipboard.readText().then(function(x){$('#smText').value=x}).catch(function(){$('#smErr').textContent='Chrome did not allow pasting from the clipboard. Click in the box and press Ctrl+V instead.'})}
+    catch(e){$('#smErr').textContent='Click in the box and press Ctrl+V instead.'}
+  });
 
   function refreshAll(){
     applyFilters();renderFollowing();renderSaved();

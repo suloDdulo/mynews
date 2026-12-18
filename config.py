@@ -14,7 +14,8 @@
 #                    (matched against the headline and summary). A keyword matches the START of a word,
 #                    so "polit" catches politics/political. Put = in front for a whole word only: "=ai".
 #                    Anything that matches nothing goes into "Other".
-#   "exclude":       stories whose HEADLINE contains any of these words are dropped.
+#   "exclude":       stories whose headline or summary contains any of these words are dropped.
+#   "require":       if given, a story must contain at least one of these words (headline or summary) or it is dropped.
 #   "max_items":     most stories shown per tab (default 30).
 #   "fallback":      tab name for stories that match no keywords (default "Other").
 #   "photo":         real background photos from Wikimedia Commons, tried in order: [("File name.jpg", "credit")].
@@ -27,6 +28,7 @@
 SITE_TITLE = "My News"
 
 # Trending words: words used by at least this many different outlets in the last N hours.
+TRENDING_FROM = ["big"]   # which topics feed the trending words (ids), e.g. ["big", "cyprus"]. [] = all topics
 TRENDING_HOURS = 24
 TRENDING_MIN_OUTLETS = 3
 
@@ -172,26 +174,41 @@ TOPICS = [
         "color": "#E0A800",
         "photo": [("Sukrusaracoglu.jpg", "Wikimedia Commons")],
         "sources": [
-            {"type": "gnews", "q": "Fenerbahçe", "lang": "tr"},
-            {"type": "gnews", "q": "Fenerbahçe", "lang": "en"},
+            # Football and club-politics searches only. The "-word" parts tell Google News to leave those out.
+            {"type": "gnews", "lang": "tr", "q": "Fenerbahçe (futbol OR \"Süper Lig\" OR transfer OR \"teknik direktör\" OR TFF OR başkan OR seçim OR derbi OR \"genel kurul\" OR kadro) -basketbol -voleybol -Beko -Euroleague -Sultanlar -Opet -kadın"},
+            {"type": "gnews", "lang": "en", "q": "Fenerbahçe (football OR \"Super Lig\" OR transfer OR manager OR coach OR president OR election OR derby) -basketball -volleyball -Beko -Euroleague -women"},
             {"type": "youtube", "channel_id": "UCgqlho3-8a6FmDqQm7Q6gJw", "name": "Fenerbahçe SK (YouTube)"},
             # News ABOUT Yağız Sabuncuoğlu (his own posts are on X, which can't be read for free).
-            {"type": "gnews", "q": "\"Yağız Sabuncuoğlu\" Fenerbahçe", "lang": "tr"},
-            {"type": "rss", "name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/spor",
-             "keywords": ["fenerbahçe"]},
-            {"type": "rss", "name": "Sabah", "url": "https://www.sabah.com.tr/rss/spor.xml",
-             "keywords": ["fenerbahçe"]},
-            {"type": "rss", "name": "NTV", "url": "https://www.ntv.com.tr/spor.rss",
-             "keywords": ["fenerbahçe"]},
+            {"type": "gnews", "lang": "tr", "q": "\"Yağız Sabuncuoğlu\" Fenerbahçe (transfer OR futbol OR başkan OR kadro OR \"teknik direktör\") -basketbol"},
+            {"type": "rss", "name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/spor", "keywords": ["fenerbahçe"]},
+            {"type": "rss", "name": "Sabah", "url": "https://www.sabah.com.tr/rss/futbol.xml", "keywords": ["fenerbahçe"]},
+            {"type": "rss", "name": "Sabah Spor", "url": "https://www.sabah.com.tr/rss/spor.xml", "keywords": ["fenerbahçe"]},
+            {"type": "rss", "name": "NTV", "url": "https://www.ntv.com.tr/spor.rss", "keywords": ["fenerbahçe"]},
         ],
-        # Football and the club only: other branches and the women's teams are dropped.
+        # Football and club politics ONLY. Other branches and the women's teams are dropped.
         "exclude": [
-            "basketbol", "basketball", "euroleague", "bsl", "nba", "voleybol", "volleyball", "sultanlar", "efeler",
-            "hentbol", "handball", "espor", "e-spor", "esports", "yüzme", "atletizm", "cimnastik", "jimnastik",
-            "okçuluk", "buz hokeyi", "su topu", "tenis", "judo", "boks", "satranç", "rugby", "badminton",
-            "eskrim", "yelken", "kürek", "branş", "fenerbahçe beko", "fenerbahçe opet", "alagöz",
-            "fenerbahçe medicana", "kadın futbol", "kadın takım", "kadın voleybol", "kadın basket", "kadınlar",
-            "bayan", "women", "womens", "lady",
+            "basket", "euroleague", "euro league", "eurocup", "=bsl", "=nba", "=fiba", "pota", "voleybol", "volleyball",
+            "voley", "sultanlar", "efeler", "hentbol", "handball", "espor", "e-spor", "esports", "yüzme", "yüzücü",
+            "atletizm", "cimnastik", "jimnastik", "okçu", "buz hokeyi", "su topu", "tenis", "judo", "boks", "güreş",
+            "satranç", "rugby", "badminton", "eskrim", "yelken", "kürek", "halter", "tekvando", "karate", "futsal",
+            "branş", "olimpiyat", "paralimpik", "fenerbahçe beko", "fenerbahçe opet", "alagöz", "medicana",
+            "ülker sports arena", "ülker spor", "sinan erdem", "tofaş", "anadolu efes", "panathinaikos",
+            "kadın futbol", "kadın takım", "kadın voleybol", "kadın basket", "kadınlar", "kadın takımı", "bayan",
+            "women", "womens", "lady", "ladies",
+        ],
+        # A story must also mention football or club business to stay.
+        "require": [
+            "futbol", "süper lig", "şampiyonlar ligi", "konferans ligi", "avrupa ligi", "uefa", "tff", "pfdk",
+            "tahkim", "federasyon", "türkiye kupası", "derbi", "transfer", "bonservis", "kiralık", "gol",
+            "kaleci", "stoper", "forvet", "santrfor", "orta saha", "=bek", "kanat", "penaltı", "ofsayt", "hakem",
+            "kırmızı kart", "sarı kart", "kadro", "ilk 11", "sakat", "kaptan", "teknik direktör", "antrenör",
+            "antrenman", "hoca", "kadıköy", "saracoğlu", "taraftar", "tribün", "başkan", "seçim", "genel kurul",
+            "divan", "yönetim", "kulüp", "kulüb", "galibiyet", "mağlubiyet", "beraberlik", "puan durumu", "sponsor", "borç", "mali", "ceza", "disiplin", "ali koç", "aziz yıldırım",
+            "sadettin saran", "galatasaray", "beşiktaş", "trabzonspor", "başakşehir", "rizespor", "samsunspor",
+            "konyaspor", "antalyaspor", "kasımpaşa", "sivasspor", "eyüpspor", "göztepe", "kayserispor",
+            "alanyaspor", "gaziantep", "hatayspor", "kocaelispor", "karagümrük", "ankaragücü", "bodrum",
+            "football", "super lig", "manager", "coach", "striker", "goalkeeper", "midfielder", "defender",
+            "derby", "president", "election", "board", "club", "league", "match", "goal", "signing",
         ],
         "subcategories": [
             {"name": "Transfers", "keywords": [
